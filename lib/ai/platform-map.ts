@@ -18,7 +18,7 @@ export const PLATFORM_PAGES: PlatformPage[] = [
   { href: '/dashboard/network', title: 'Network', audience: 'member', summary: 'Directory of verified members: follow them or request a connection.', keywords: ['network', 'members', 'directory', 'connect', 'connection', 'follow', 'people'] },
   { href: '/dashboard/opportunities', title: 'Opportunities', audience: 'member', summary: 'Browse published listings, post your own, submit for review, withdraw or delete.', keywords: ['post', 'listing', 'opportunity', 'publish', 'submit for review', 'edit listing', 'delete listing', 'my listings'] },
   { href: '/dashboard/opportunities/new', title: 'Post an opportunity', audience: 'member', summary: 'Create a new listing (draft) then submit it for WTC Accra review.', keywords: ['post', 'new listing', 'create listing', 'sell', 'raise capital'] },
-  { href: '/dashboard/matches', title: 'Matches', audience: 'member', summary: 'Listings scored automatically against your mandate or buying requirements.', keywords: ['matches', 'match', 'recommendations', 'suggested'] },
+  { href: '/dashboard/matches', title: 'Matches', audience: 'member', summary: 'Open Matches to review recommendations and request an introduction. Update your mandate or buying requirements to improve the fit by sector, geography and investment size.', keywords: ['matches', 'match', 'recommendations', 'suggested', 'my matches', 'matchmaking', 'investment size'] },
   { href: '/dashboard/saved', title: 'Saved', audience: 'member', summary: 'Your shortlist of saved listings.', keywords: ['saved', 'shortlist', 'bookmark'] },
   { href: '/dashboard/interests', title: 'Deals', audience: 'member', summary: 'Deal requests you sent and received. Requests are monitored by WTC Accra and move through Processing, Processed and Connected.', keywords: ['deal', 'deals', 'deal request', 'interest', 'offer', 'due diligence'] },
   { href: '/dashboard/introductions', title: 'Introductions', audience: 'member', summary: 'Introductions arranged by the WTC Accra trade desk.', keywords: ['introduction', 'introduce', 'intro'] },
@@ -39,7 +39,9 @@ export const PLATFORM_PAGES: PlatformPage[] = [
   { href: '/admin/users', title: 'Members', audience: 'admin', summary: 'Every member; open one to edit details, verify, message, set plan, send password reset, support bypass.', keywords: ['members', 'users', 'edit user', 'suspend', 'block', 'role'] },
   { href: '/admin/opportunities', title: 'Opportunity review', audience: 'staff', summary: 'Review, publish, request changes or reject listings; set the deal rating.', keywords: ['review listing', 'publish listing', 'opportunity review', 'trade desk'] },
   { href: '/admin/deals', title: 'Deals', audience: 'staff', summary: 'Process or decline monitored deal requests before the owner sees them.', keywords: ['deals queue', 'deal request', 'due diligence'] },
-  { href: '/admin/introductions', title: 'Introductions queue', audience: 'staff', summary: 'Approve, introduce, schedule meetings and complete member introduction requests.', keywords: ['introductions queue', 'arrange introduction', 'meeting'] },
+  { href: '/admin/matching', title: 'Staff matching', audience: 'staff', summary: 'Review automated scores and reasons in Matching. To curate a match, select an active member and a published opportunity, record why it fits their mandate or buying requirement, then save it.', keywords: ['staff matching', 'review matches', 'curate match', 'create match', 'matching'] },
+  { href: '/admin/super', title: 'Super admin controls', audience: 'super_admin', summary: 'Review platform administration and access controls from the Super Admin page.', keywords: ['super admin', 'staff roles', 'governance', 'access controls'] },
+  { href: '/admin/introductions', title: 'Introductions queue', audience: 'staff', summary: 'Open Match Requests, review the introduction and its participants, then select Schedule and enter the meeting time and link. Review the details before saving.', keywords: ['introductions queue', 'arrange introduction', 'schedule meeting', 'review meeting', 'meeting agenda', 'meeting'] },
   { href: '/admin/subscriptions', title: 'Subscriptions', audience: 'staff', summary: 'Approve restricted plans, activate, and see who is on what.', keywords: ['subscriptions', 'approve plan'] },
   { href: '/admin/payments', title: 'Payments', audience: 'staff', summary: 'Confirm bank and mobile-money payments by reference.', keywords: ['confirm payment', 'payments queue', 'finance'] },
   { href: '/admin/support', title: 'Support desk', audience: 'staff', summary: 'Reply to member requests.', keywords: ['support desk', 'tickets'] },
@@ -60,12 +62,12 @@ Support: members open requests under Support; staff reply from the support desk.
 Payments in test mode are simulated; live mode uses the payment provider.
 `.trim()
 
-export function findPages(question: string, audience: string[]): PlatformPage[] {
+export function findPages(question: string, audience: string[], canOpen: (page: PlatformPage) => boolean = () => true): PlatformPage[] {
   const q = question.toLowerCase()
   const STOP = new Set(['what', 'where', 'when', 'does', 'this', 'that', 'with', 'from', 'have', 'need', 'want', 'find', 'about', 'there', 'their', 'will', 'your', 'into', 'page', 'platform', 'them', 'they', 'some', 'more', 'like'])
   const words = q.split(/[^a-z0-9]+/).filter(w => w.length > 3 && !STOP.has(w))
   return PLATFORM_PAGES
-    .filter(p => audience.includes(p.audience))
+    .filter(p => audience.includes(p.audience) && canOpen(p))
     .map(p => ({ p, score: p.keywords.reduce((s, k) => s + (q.includes(k) ? (k.includes(' ') ? 3 : 2) : 0), 0) + words.filter(w => p.title.toLowerCase().includes(w) || p.summary.toLowerCase().includes(w)).length }))
     .filter(x => x.score >= 2)
     .sort((a, b) => b.score - a.score)

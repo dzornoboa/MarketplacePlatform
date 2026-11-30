@@ -108,7 +108,7 @@ export function FloatingDock() {
   const style = offset ? { right: `${offset.right}px`, bottom: `${offset.bottom}px` } : undefined
 
   return <div ref={dock} className={dragging ? 'floating-dock floating-dock-dragging' : 'floating-dock'} style={style}>
-    {helpAvailable && helpOpen && <HelpAssistant signedIn={session === 'member'} onClose={() => setHelpOpen(false)} />}
+    {helpAvailable && helpOpen && <HelpAssistant staffConsole={pathname === '/admin' || pathname.startsWith('/admin/')} signedIn={session === 'member'} onClose={() => setHelpOpen(false)} />}
     {!helpOpen && <QuickLanguageSwitcher />}
     {helpAvailable && <button
       type="button"

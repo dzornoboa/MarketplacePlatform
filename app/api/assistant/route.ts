@@ -2,14 +2,26 @@ import { NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { allow } from '@/lib/security/throttle'
 import { readAccessState } from '@/lib/auth/guards'
-import { AI_MODEL, aiAvailable, anthropic } from '@/lib/ai/client'
-import { PLATFORM_FACTS, PLATFORM_PAGES, findPages } from '@/lib/ai/platform-map'
-import { isAdminRole, isStaffRole, hasCapability } from '@/lib/auth/access'
+import { findPages, type PlatformPage } from '@/lib/ai/platform-map'
+import { isAdminRole, isStaffRole, marketplaceLockFor } from '@/lib/auth/access'
+import { isMatchRequest, matchSuggestions } from '@/lib/ai/match-help'
 
 export const dynamic = 'force-dynamic'
 
 type Turn = { role: 'user' | 'assistant'; text: string }
-type Reply = { answer: string; links: Array<{ href: string; title: string }>; escalate: boolean; source: 'claude' | 'rules' }
+type Reply = { answer: string; links: Array<{ href: string; title: string }>; escalate: boolean; source: 'rules' }
+
+const staffPageCapabilities: Record<string, string[]> = {
+  '/admin/verification': ['verification'],
+  '/admin/users': ['users'],
+  '/admin/opportunities': ['opportunities'],
+  '/admin/deals': ['opportunities', 'verification'],
+  '/admin/matching': ['matching'],
+  '/admin/introductions': ['introductions', 'verification'],
+  '/admin/subscriptions': ['finance'],
+  '/admin/payments': ['finance'],
+  '/admin/support': ['support'],
+}
 
 /* The floating helper. Answers "where do I…" and "how do I…" questions with
    links into the platform, personalised to the caller's access state. When
@@ -19,8 +31,8 @@ export async function POST(req: Request) {
   const body = await req.json().catch(() => ({})) as { question?: string; history?: Turn[]; action?: 'escalate'; subject?: string }
   if (typeof body.question === 'string' && body.question.length > 2000) return NextResponse.json({ ok: false, error: 'Question too long.' }, { status: 400 })
   const supabase = await createClient()
-  const { data: claimsData } = await supabase.auth.getClaims()
-  const userId = claimsData?.claims?.sub ? String(claimsData.claims.sub) : null
+  const { data: claimsData, error: claimsError } = await supabase.auth.getClaims()
+  const userId = !claimsError && claimsData?.claims?.sub ? String(claimsData.claims.sub) : null
 
   if (body.action === 'escalate') {
     if (!userId) return NextResponse.json({ ok: false, error: 'Sign in to send a request to the team.' }, { status: 401 })
@@ -41,57 +53,70 @@ export async function POST(req: Request) {
     return NextResponse.json({ ok: true, href: '/dashboard/support' })
   }
 
-  const question = (body.question ?? '').trim().slice(0, 1000)
+  const question = typeof body.question === 'string' ? body.question.trim().slice(0, 1000) : ''
   if (!question) return NextResponse.json({ ok: false, error: 'Ask a question.' }, { status: 400 })
 
-  let audience = ['public']
-  let context = 'Visitor is not signed in.'
+  const audience = ['public']
+  let canOpen = (_page: PlatformPage) => true
   if (userId) {
-    const [{ data: profile }, state] = await Promise.all([supabase.from('profiles').select('full_name,system_role,participant_type,verification_status,account_status').eq('id', userId).maybeSingle(), readAccessState(supabase)])
-    const role = profile?.system_role ?? 'user'
-    audience = ['public', 'member']
-    if (isStaffRole(role)) audience.push('staff')
-    if (isAdminRole(role)) audience.push('admin')
-    if (hasCapability(role, 'content')) audience.push('editor')
-    if (role === 'super_admin') audience.push('super_admin')
-    context = `Signed in as ${profile?.full_name ?? 'member'} (role ${role}, participant type ${profile?.participant_type ?? 'not set'}). Verification: ${profile?.verification_status}. Account: ${profile?.account_status}. Active subscription: ${state?.has_active_subscription ? 'yes' : 'no'}${state?.subscription_status ? ` (${state.subscription_status})` : ''}.`
+    const [{ data: profile }, state] = await Promise.all([
+      supabase.from('profiles').select('system_role,account_status,password_change_required').eq('id', userId).maybeSingle(),
+      readAccessState(supabase),
+    ])
+    if (profile && !['suspended', 'disabled'].includes(profile.account_status) && !profile.password_change_required) {
+      const role = profile.system_role
+      audience.push('member')
+      if (isStaffRole(role) && claimsData?.claims?.aal === 'aal2') {
+        const { data } = await supabase.rpc('my_staff_capabilities')
+        const capabilities = new Set(data ?? [])
+        if (capabilities.size) {
+          audience.push('staff')
+          if (isAdminRole(role)) audience.push('admin')
+          if (capabilities.has('content')) audience.push('editor')
+          if (role === 'super_admin') audience.push('super_admin')
+          canOpen = page => staffPageCapabilities[page.href]?.some(capability => capabilities.has(capability)) ?? true
+        }
+      }
+
+      if (isMatchRequest(question) && (!isStaffRole(role) || /\bmy\b/i.test(question))) {
+        const links = [
+          { href: '/dashboard/matches', title: 'Open Matches' },
+          { href: '/dashboard/mandate', title: 'Update your mandate or requirements' },
+        ]
+        if (!state || marketplaceLockFor(state, role).locked) {
+          return NextResponse.json({ ok: true, answer: 'Open Matches to review what is available to your account. Protected listing details are available when your marketplace access is active.', links, escalate: false, source: 'rules' })
+        }
+
+        const { data: matches, error } = await supabase.from('matches')
+          .select('opportunity_id,score').eq('user_id', userId).neq('status', 'dismissed')
+          .order('score', { ascending: false }).order('id').limit(100)
+        const ids = [...new Set((matches ?? []).map(match => match.opportunity_id))]
+        const listings = ids.length ? await supabase.from('opportunities')
+          .select('id,title,sector,country,kind,intent,category,tags,minimum_ticket_usd')
+          .eq('status', 'published').in('id', ids) : { data: [], error: null }
+        if (error || listings.error) {
+          return NextResponse.json({ ok: true, answer: 'I could not load your recommendations right now. Open Matches or try again shortly.', links, escalate: false, source: 'rules' })
+        }
+        const byId = new Map((listings.data ?? []).map(item => [item.id, item]))
+        const suggestions = matchSuggestions(question, (matches ?? []).flatMap(match => {
+          const opportunity = byId.get(match.opportunity_id)
+          return opportunity ? [{ score: match.score, opportunity }] : []
+        }))
+        const answer = suggestions.length
+          ? ['Here are the closest results from your current matches:', ...suggestions.map(({ opportunity, score }) =>
+              `• ${opportunity.title}: ${opportunity.sector}, ${opportunity.country} · ${opportunity.kind.replaceAll('_', ' ')} · match score ${score}/100${opportunity.minimum_ticket_usd === null ? '' : ` · minimum ticket USD ${opportunity.minimum_ticket_usd.toLocaleString('en-US')}`}`),
+              'Open Matches to review the details or request an introduction.'].join('\n')
+          : 'None of your current matches fit that search. Try a sector or country, and use a format like USD 500k for a maximum ticket size. Open Matches to refresh your recommendations or update your mandate.'
+        const listingLinks = suggestions.map(({ opportunity }) => ({ href: `/opportunities/${opportunity.id}`, title: opportunity.title }))
+        return NextResponse.json({ ok: true, answer, links: [...listingLinks, ...links], escalate: false, source: 'rules' })
+      }
+    }
   }
 
-  const candidates = findPages(question, audience)
-  const links = candidates.map(p => ({ href: p.href, title: p.title }))
-
-  if (!aiAvailable()) {
-    const reply: Reply = candidates.length
-      ? { answer: `Here is where to go:\n${candidates.map(p => `• ${p.title} — ${p.summary}`).join('\n')}`, links, escalate: false, source: 'rules' }
-      : { answer: "I couldn't find that on the platform. You can send this question to the WTC Accra team and they will reply in Support.", links: [{ href: '/dashboard/support', title: 'Support' }], escalate: true, source: 'rules' }
-    return NextResponse.json({ ok: true, ...reply })
-  }
-
-  const availablePages = PLATFORM_PAGES.filter(p => audience.includes(p.audience))
-  const pages = availablePages.map(p => `${p.href} — ${p.title}: ${p.summary}`).join('\n')
-  const history = (body.history ?? []).slice(-8)
-  try {
-    const res = await anthropic().messages.create({
-      model: AI_MODEL, max_tokens: 700,
-      output_config: { effort: 'low' },
-      system: [{ type: 'text', text: `You are the in-app helper for WTC Accra Hub (World Trade Centre Accra's verified trade and investment marketplace). Answer briefly (max 120 words) and practically, in plain English. Point the user to the exact page(s) using the paths below, formatted as markdown links like [Billing](/dashboard/billing). Only mention pages the user can access. If the question is about the user's own situation (why locked, what next), use their access state. If the platform cannot do what they ask, or you are not sure, say so and end your reply with the exact line "ESCALATE" so the app can offer to send the question to the WTC Accra team.\n\nPlatform facts:\n${PLATFORM_FACTS}\n\nPages available to this user:\n${pages}`, cache_control: { type: 'ephemeral' } }],
-      messages: [
-        ...history.map(t => ({ role: t.role, content: t.text })),
-        { role: 'user', content: `${context}\n\nQuestion: ${question}` },
-      ],
-    })
-    let text = res.content.filter(b => b.type === 'text').map(b => b.text).join('\n').trim()
-    const escalate = /\bESCALATE\b/.test(text)
-    text = text.replace(/\n?\s*ESCALATE\s*$/, '').trim()
-    const mentioned = new Set([...text.matchAll(/\[([^\]\n]+)\]\((\/[^)\s]*)\)/g)].map(match => match[2]))
-    text = text.replace(/\[([^\]\n]+)\]\(\/[^)\s]*\)/g, '$1')
-    const suggested = availablePages.filter(page => mentioned.has(page.href)).map(({ href, title }) => ({ href, title }))
-    const merged = [...new Map([...suggested, ...links].map(link => [link.href, link])).values()].slice(0, 5)
-    return NextResponse.json({ ok: true, answer: text, links: merged, escalate, source: 'claude' } satisfies Reply & { ok: true })
-  } catch (err) {
-    const reply: Reply = candidates.length
-      ? { answer: `Here is where to go:\n${candidates.map(p => `• ${p.title} — ${p.summary}`).join('\n')}`, links, escalate: false, source: 'rules' }
-      : { answer: `The assistant is unavailable right now (${(err as Error).message}). Send your question to the team instead.`, links: [{ href: '/dashboard/support', title: 'Support' }], escalate: true, source: 'rules' }
-    return NextResponse.json({ ok: true, ...reply })
-  }
+  const candidates = findPages(question, audience, canOpen)
+  const links = candidates.map(page => ({ href: page.href, title: page.title }))
+  const reply: Reply = candidates.length
+    ? { answer: candidates.map(page => `• ${page.title} — ${page.summary}`).join('\n'), links, escalate: false, source: 'rules' }
+    : { answer: 'I can help with WTC Accra Hub workflows, FAQs and matchmaking. I could not find a Hub answer for that question. You can contact the WTC Accra team for help.', links: [], escalate: true, source: 'rules' }
+  return NextResponse.json({ ok: true, ...reply })
 }

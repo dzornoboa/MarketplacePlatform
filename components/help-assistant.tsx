@@ -5,12 +5,13 @@ import Link from 'next/link'
 
 type Turn = { role: 'user' | 'assistant'; text: string; links?: Array<{ href: string; title: string }>; escalate?: boolean }
 
+const STAFF_SUGGESTIONS = ['How do I review matches?', 'How do I schedule a meeting?', 'How do I review a listing?', 'Where is the support desk?']
 const SUGGESTIONS = ['How do I get verified?', 'Where do I pay for my plan?', 'How do I post a listing?', 'Why is the marketplace locked?', 'How do deal requests work?']
 
 /* The help conversation. The button that opens it belongs to the floating dock,
    which also carries the language button and can be dragged, so this component
    renders the panel only. */
-export function HelpAssistant({ signedIn = false, onClose }: { signedIn?: boolean; onClose: () => void }) {
+export function HelpAssistant({ signedIn = false, staffConsole = false, onClose }: { signedIn?: boolean; staffConsole?: boolean; onClose: () => void }) {
   const [turns, setTurns] = useState<Turn[]>([{ role: 'assistant', text: 'Hi! Ask me where to find anything on WTC Accra Hub, or how something works.' }])
   const [q, setQ] = useState('')
   const [busy, setBusy] = useState(false)
@@ -52,7 +53,7 @@ export function HelpAssistant({ signedIn = false, onClose }: { signedIn?: boolea
       </div>)}
       {busy && <div className="helper-msg helper-msg-bot">Thinking…</div>}
     </div>
-    {turns.length <= 1 && <div className="helper-suggest">{SUGGESTIONS.map(s => <button key={s} type="button" onClick={() => ask(s)}>{s}</button>)}</div>}
+    {turns.length <= 1 && <div className="helper-suggest">{(staffConsole ? STAFF_SUGGESTIONS : signedIn ? ['Show my matches', ...SUGGESTIONS] : SUGGESTIONS).map(s => <button key={s} type="button" onClick={() => ask(s)}>{s}</button>)}</div>}
     <form className="helper-form" onSubmit={e => { e.preventDefault(); ask(q) }}>
       <input value={q} onChange={e => setQ(e.target.value)} placeholder="Ask a question…" aria-label="Your question" />
       <button type="submit" disabled={busy || !q.trim()}>Ask</button>
