@@ -28,6 +28,8 @@ The repo exposes **81 page.tsx routes**: 27 member-dashboard pages, 23 admin/sta
 
 **F04, High — Admin payment total could add different currencies.** `app/admin/page.tsx` added `payments.amount` without checking `currency`, then formatted the result as USD. Now it totals USD payments only and warns how many non-USD payments were excluded. This is not a currency-conversion or revenue-recognition system.
 
+**F08, High — Admin Insights counted all USD listings as capital sought.** The insights calculation included Investor Deals (capital offered) and omitted converted non-USD opportunities. It now sums published seeking-investment listings using recorded USD amounts (or original amount only when native USD), avoiding inflated funding figures. Other currencies without a trusted conversion remain excluded.
+
 **F05, Low — active navigation semantics.** Added `aria-current="page"` to active links in the member top navigation; the staff sidebar already supplies it.
 
 ## 3. Remaining confirmed gaps and review priorities
