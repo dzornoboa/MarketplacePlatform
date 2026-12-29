@@ -104,7 +104,7 @@ export function DashboardNav({ profile, unreadCount = 0, adminMfaReady = true, a
         {!open && unreadCount > 0 && <span className="nav-badge">{unreadCount > 99 ? '99+' : unreadCount}</span>}
       </button></div>
     </div>
-    <Link className="sidebar-user" href="/dashboard/profile"><Avatar src={profile.avatar_url} name={profile.full_name} size={36} /><span><strong>{profile.full_name || 'Your Profile'}<VerifiedCheck verified={profile.verification_status === 'verified'} size={14} /></strong><small>{staff ? 'WTC Accra Staff · WTC Accra Member' : 'Member Workspace'}</small>{staff ? <span className="plan-tag">{profile.system_role.replaceAll('_',' ')}</span> : <ParticipantBadge type={profile.participant_type} requested={profile.requested_participant_type} />}{!staff && planLabel && <span className="plan-tag">{planLabel}</span>}</span></Link>
+    <Link className="sidebar-user" href="/dashboard/profile"><Avatar src={profile.avatar_url} name={profile.full_name} size={36} /><span><strong>{profile.full_name || 'Your Profile'}<VerifiedCheck verified={profile.verification_status === 'verified'} size={14} /></strong><small>{staff ? 'WTC Accra Staff Workspace' : 'Member Workspace'}</small>{staff ? <span className="plan-tag">{profile.system_role.replaceAll('_',' ')}</span> : <ParticipantBadge type={profile.participant_type} requested={profile.requested_participant_type} />}{!staff && planLabel && <span className="plan-tag">{planLabel}</span>}</span></Link>
     <nav id="dashboard-nav" aria-label={consoleGroups ? 'Staff console' : 'Dashboard'}>
       <Link href={overview} className={isActive(overview) ? 'nav-active' : undefined} aria-current={isActive(overview) ? 'page' : undefined}>Overview</Link>
       {groups.map((group, index) => {
