@@ -1782,3 +1782,25 @@ h1,h2,h3,h4,
 .deal-compose-input{max-height:200px;overflow-y:auto;resize:none}
 @media(max-width:680px){.deal-messages-scroll{height:clamp(240px,48dvh,520px)}.dashboard-shell .opportunity-card .button-row{align-items:stretch}.dashboard-shell .opportunity-card .button-row .button{white-space:normal;text-align:center}.match-refresh-form{align-items:stretch}}
 @media(prefers-reduced-motion:reduce){.deal-messages-scroll{scroll-behavior:auto}.deal-scroll-cue{transition:none}}
+
+
+/* Network: independent compact paginated sections, without nested global auto-pagination. */
+.network-paginated{min-width:0;width:100%}
+.network-request-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:16px;margin-top:16px}
+.network-request-grid>.opportunity-card{min-width:0;height:100%}
+.network-history-list{display:flex;flex-direction:column;gap:0;margin-top:8px}
+.network-history-list>div{padding:12px 0;border-top:1px solid var(--line);min-width:0;overflow-wrap:anywhere}
+.network-history-list strong{color:var(--wtc-navy);font-size:14px}
+.network-history-list p{font-size:13px;color:var(--muted);margin-top:4px}
+.network-history-list span{display:block;font-size:12px;color:var(--muted);margin-top:3px}
+.network-member-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:18px;margin-top:18px;align-items:stretch}
+.network-member-grid>.member-card{min-width:0}
+.network-page-nav{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:14px 0;margin-top:12px;border-top:1px solid var(--line)}
+.network-page-summary{font-size:13px;color:var(--muted)}
+.network-page-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.network-page-actions .button{padding:8px 12px;font-size:12px}
+.network-page-actions .button:disabled{opacity:.4;cursor:not-allowed}
+.network-page-jump{display:inline-flex;align-items:center;gap:8px;font-size:12px;font-weight:700;color:var(--wtc-navy)}
+.network-page-jump select{border:1px solid var(--line-strong);border-radius:var(--radius);padding:8px;background:#fff;max-width:120px}
+.network-directory-limit{margin-top:12px}
+@media(max-width:680px){.network-page-nav{align-items:flex-start}.network-request-grid,.network-member-grid{grid-template-columns:minmax(0,1fr)}}
