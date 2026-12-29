@@ -10,7 +10,7 @@ export async function gatherInsights(supabase: Supabase) {
     supabase.from('profiles').select('id,participant_type,verification_status,account_status,created_at,country,system_role').limit(5000).throwOnError(),
     supabase.from('subscriptions').select('plan_code,status,starts_at,ends_at,created_at').limit(5000).throwOnError(),
     supabase.from('payments').select('amount,currency,status,method,provider,paid_at,created_at').limit(5000).throwOnError(),
-    supabase.from('opportunities').select('id,title,status,kind,intent,sector,country,capital_required,currency,published_at,created_at,importance').limit(5000).throwOnError(),
+    supabase.from('opportunities').select('id,title,status,kind,intent,sector,country,capital_required,capital_required_usd,currency,published_at,created_at,importance').limit(5000).throwOnError(),
     supabase.from('expressions_of_interest').select('opportunity_id,status,created_at').limit(5000).throwOnError(),
     supabase.from('subscription_plans').select('code,name,price_usd,tier').throwOnError(),
     supabase.from('verification_requests').select('status,submitted_at,reviewed_at').limit(5000).throwOnError(),
@@ -38,7 +38,7 @@ export async function gatherInsights(supabase: Supabase) {
   const active = (subs ?? []).filter(s => s.status === 'active')
   const published = (opps ?? []).filter(o => o.status === 'published')
   const paidUsd = paid.filter(p => p.currency?.toUpperCase() === 'USD')
-  const dealValue = published.filter(o => o.currency?.toUpperCase() === 'USD').reduce((s, o) => s + Number(o.capital_required ?? 0), 0)
+  const dealValue = published.filter(o => o.intent === 'seeking_investment').reduce((sum, o) => sum + (o.capital_required_usd != null ? Number(o.capital_required_usd) : o.currency?.toUpperCase() === 'USD' ? Number(o.capital_required ?? 0) : 0), 0)
 
   const bidsByOpp = count(bids ?? [], b => b.opportunity_id)
   const topListings = [...published].map(o => ({ id: o.id, title: o.title, bids: bidsByOpp[o.id] ?? 0, value: Number(o.capital_required ?? 0), currency: o.currency, sector: o.sector, importance: o.importance })).sort((a, b) => b.bids - a.bids).slice(0, 6)
