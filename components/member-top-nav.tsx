@@ -45,7 +45,7 @@ export function MemberTopNav({ profile, unreadCount = 0, hasStaffConsole = false
       </div>
 
       <nav className="member-top-links" aria-label="Member Dashboard">
-        {links.map(link => <Link key={link.href} href={link.href} className={active(link.href) ? 'member-top-link member-top-link-active' : 'member-top-link'}>
+        {links.map(link => <Link key={link.href} href={link.href} aria-current={active(link.href) ? 'page' : undefined} className={active(link.href) ? 'member-top-link member-top-link-active' : 'member-top-link'}>
           <span className="member-top-icon-wrap"><NavIcon>{link.icon}</NavIcon>{!!link.badge && link.badge > 0 && <span className="member-top-badge">{link.badge > 99 ? '99+' : link.badge}</span>}</span>
           <span>{link.label}</span>
         </Link>)}
