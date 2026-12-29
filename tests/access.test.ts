@@ -10,6 +10,7 @@ import {
   isStaffRole,
   hasAdminMfaAccess,
   hasCapability,
+  marketplaceLock,
 } from '../lib/auth/access.ts'
 
 test('roles and verification gates',()=>{
@@ -67,4 +68,23 @@ test('public deal details require an active account and the applicable access gr
   assert.equal(canShowPublicDealDetails({ ...active, has_active_subscription: true }), false)
   assert.equal(canShowPublicDealDetails({ ...active, has_active_subscription: true, can_view_deal_details: true }), true)
   assert.equal(canShowPublicDealDetails({ ...active, can_view_opportunities: false, can_view_deal_details: true }), false)
+})
+
+test('locked marketplace copy never quotes retired subscription prices', () => {
+  const state: AccessState = {
+    account_status: 'active',
+    verification_status: 'verified',
+    participant_type: 'business',
+    can_view_opportunities: true,
+    can_post_opportunities: true,
+    has_active_subscription: false,
+    subscription_ends_at: null,
+  }
+  const lock = marketplaceLock(state)
+  assert.equal(lock.locked, true)
+  if (lock.locked) {
+    assert.match(lock.reason, /current access plan/i)
+    assert.doesNotMatch(lock.reason, /US\\$1,000|US\\$500/i)
+    assert.equal(lock.action?.href, '/dashboard/billing')
+  }
 })

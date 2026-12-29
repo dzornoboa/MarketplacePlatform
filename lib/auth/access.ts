@@ -235,11 +235,9 @@ export function marketplaceLock(state: AccessState): MarketplaceLock {
   if (state.subscription_status === 'awaiting_approval') return { locked: true, reason: 'Your annual access plan is awaiting WTC Accra approval.', action: { label: 'View Billing', href: '/dashboard/billing' } }
   if (state.subscription_status === 'pending') return { locked: true, reason: 'Complete payment for your annual access plan to unlock restricted deal details and networking.', action: { label: 'Pay Now', href: '/dashboard/billing#pay' } }
 
-  const fee = state.participant_type === 'business' ? 'US$1,000/year'
-    : state.participant_type === 'wtc_accra_member' ? 'US$500/year'
-    : state.participant_type === 'wtc_association_member' ? 'US$1,500/year'
-    : 'an annual access plan'
-  return { locked: true, reason: `Posting deals is free. ${fee} is required only for the restricted deal details and networking features for your tier.`, action: { label: 'View Access Plan', href: '/dashboard/billing' } }
+  // Do not present hard-coded legacy prices as current requirements. The
+  // subscription_plans database and active account grants are authoritative.
+  return { locked: true, reason: 'Posting opportunities is free where your account is eligible. Restricted marketplace details and networking depend on the current access plan and WTC Accra approval. Review the plans and your account status before paying.', action: { label: 'View Access Plan', href: '/dashboard/billing' } }
 }
 
 export function postingLock(state: AccessState): MarketplaceLock {
