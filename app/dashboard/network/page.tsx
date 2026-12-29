@@ -60,7 +60,7 @@ export default async function NetworkPage({ searchParams }: Props) {
   const personById = new Map((counterparts ?? []).map(p => [p.id, p]))
 
   const incoming = (connections ?? []).filter(c => c.addressee_id === profile.id && c.status === 'pending' && c.staff_approved_at)
-  const outgoing = (connections ?? []).filter(c => c.requester_id === profile.id)
+  const outgoing = (connections ?? []).filter(c => c.requester_id === profile.id && c.status !== 'accepted')
   const relationship = connectionByMember(connections ?? [], profile.id)
   const accepted = [...relationship.values()].filter(c => c.status === 'accepted')
 
@@ -69,7 +69,7 @@ export default async function NetworkPage({ searchParams }: Props) {
     <div>
       <p className="eyebrow">Your network</p>
       <h1>Network</h1>
-      <p className="muted">Connect with verified investors, buyers, businesses and project sponsors. General networking connects active, verified members instantly. Investment, buying, selling, partnership and deal-related requests go to WTC Accra for approval.</p>
+      <p className="muted">Connect with verified Investors, Businesses and WTC Accra/WTCA Members. General networking requests can be accepted directly; investment and deal-related introductions require WTC Accra approval.</p>
     </div>
     {error && <div className="alert alert-error">{error}</div>}
     {message && <div className="alert alert-success">{message}</div>}
@@ -117,9 +117,9 @@ export default async function NetworkPage({ searchParams }: Props) {
             })}</div>}
       </div>
       <div className="card">
-        <h2>Requests You Sent ({outgoing.length})</h2>
+        <h2>Pending & Previous Requests ({outgoing.length})</h2>
         {outgoing.length === 0
-          ? <p className="muted">You haven’t sent any connection requests yet.</p>
+          ? <p className="muted">No outstanding or previous unaccepted connection requests. Accepted contacts appear in Connected.</p>
           : <div className="history-list">{outgoing.map(item => {
               const person = personById.get(item.addressee_id)
               return <div key={item.id}>

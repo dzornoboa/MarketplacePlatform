@@ -145,7 +145,7 @@ export default async function BillingPage({ searchParams }: Props) {
     <div>
       <p className="eyebrow">Billing and membership</p>
       <h1>Access Plan And Membership</h1>
-      <p className="muted">Account registration is free. Paid annual access plans unlock the restricted marketplace features for eligible membership types after the required verification and activation checks.</p>
+      <p className="muted">Registration is free. Access, subscription and verification requirements depend on your approved participant category and current plan. Amounts shown below come from your account's active billing configuration.</p>
     </div>
     {error && !sectionNotice && <div className="alert alert-error">{error}</div>}
     {message && !sectionNotice && <div className="alert alert-success">{message}</div>}
@@ -212,7 +212,7 @@ export default async function BillingPage({ searchParams }: Props) {
       <article className="metric-card">
         <span>Marketplace access</span>
         <strong>{state?.has_active_subscription && state.can_view_opportunities ? 'Open' : 'Locked'}</strong>
-        <p>{state?.can_view_opportunities === false ? 'Browsing is paused by WTC Accra on this account.' : state?.has_active_subscription ? 'You can browse every published opportunity.' : 'Subscribe to browse opportunities.'}</p>
+        <p>{state?.can_view_opportunities === false ? 'Browsing is paused by WTC Accra on this account.' : state?.has_active_subscription ? 'You can browse every published opportunity.' : 'Review your access status and available plans below.'}</p>
       </article>
       <article className="metric-card">
         <span>Participant type</span>
@@ -224,7 +224,7 @@ export default async function BillingPage({ searchParams }: Props) {
     <section className="pricing-section">
       <div className="pricing-head">
         <h2>{matched.length > 0 ? `Plans for ${labelForParticipantType(myType)} participants` : 'Plans'}</h2>
-        <p className="muted">Choose the annual access plan for your participant type when you are ready. Registration and posting remain free; full restricted access opens after payment and any required verification or approval.</p>
+        <p className="muted">Review the eligible access plans for your participant category. Verification, approval and payment requirements are shown for each plan.</p>
       </div>
       {matched.length > 0 && <div className="pricing-cards" data-count={matched.length}>{matched.map(pricingCard)}</div>}
       {others.length > 0 && <details className="plan-others">

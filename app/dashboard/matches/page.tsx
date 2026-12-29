@@ -2,7 +2,7 @@ import { requireUserProfile } from '@/lib/auth/guards'
 import { humanize } from '@/lib/auth/access'
 import { money, date } from '@/lib/format'
 import { BrandCircle } from '@/components/brand'
-import { updateMatchStatus } from './actions'
+import { updateMatchStatus, refreshMatches } from './actions'
 import { requestIntroduction } from '../introductions/actions'
 import { SubmitButton } from '@/components/submit-button'
 
@@ -16,9 +16,9 @@ export default async function MatchesPage({ searchParams }: Props) {
   const error = typeof params.error === 'string' ? params.error : null
   const message = typeof params.message === 'string' ? params.message : null
 
-  // Matching runs automatically whenever a mandate/requirement or a listing changes; this keeps a stale account fresh.
-  const { error: refreshError } = await supabase.rpc('refresh_my_matches')
-  const { data: matches } = await supabase.from('matches').select('*').eq('user_id', profile.id).order('score', { ascending: false }).throwOnError()
+  // Never mutate matching records during a page read: failed/slow refreshes must not
+  // break the dashboard or obscure previously saved matches.
+  const { data: matches, error: matchesError } = await supabase.from('matches').select('*').eq('user_id', profile.id).order('score', { ascending: false })
   const oppIds = [...new Set((matches ?? []).map(m => m.opportunity_id))]
   const [{ data: opportunities, error: opportunitiesError }, { data: teasers, error: teasersError }] = oppIds.length
     ? await Promise.all([supabase.from('opportunities').select('*').in('id', oppIds), supabase.rpc('public_listing_teasers', { max_rows: 200 })])
@@ -38,10 +38,11 @@ export default async function MatchesPage({ searchParams }: Props) {
     {error && <div className="alert alert-error">{error}</div>}
     {message && <div className="alert alert-success">{message}</div>}
 
-    {refreshError && <p className="alert alert-error" role="alert">Could not refresh matches. Refresh the page to try again.</p>}
+    {matchesError && <p className="alert alert-error" role="alert">Recommendations could not be loaded right now. Please retry later.</p>}
+    <form action={refreshMatches} className="match-refresh-form"><p className="field-help">Recommendations are based on your saved mandate and approved opportunities.</p><SubmitButton pendingLabel="Refreshing…" className="button button-outline">Refresh recommendations</SubmitButton></form>
     {(opportunitiesError || teasersError) && <p className="alert alert-error" role="alert">Some listing details could not be loaded. Refresh the page to try again.</p>}
 
-    {live.length === 0 && !refreshError
+    {live.length === 0 && !matchesError
       ? <section className="card empty-state">
           <BrandCircle />
           <h2>No matches yet</h2>

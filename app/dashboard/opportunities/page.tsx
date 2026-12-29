@@ -187,7 +187,7 @@ export default async function OpportunitiesPage({ searchParams }: Props) {
             <article className={own ? 'card opportunity-card listing-preview opportunity-own' : 'card opportunity-card listing-preview'} key={item.id}>
               <div className="opportunity-head">
                 <div>
-                  <span className="eyebrow">{labelForIntent(item.intent)} · {humanize(item.kind)}{own && <span className="own-badge">Yours</span>}</span>
+                  <span className="eyebrow">{labelForIntent(item.intent)}{item.kind === 'investment' && ['offering_investment','seeking_investment'].includes(item.intent) ? '' : ` · ${humanize(item.kind)}`}{own && <span className="own-badge">Yours</span>}</span>
                   <h3><Link href={`/dashboard/opportunities/${item.id}`}>{item.title}</Link></h3>
                   <p className="muted">{item.sector} · {item.city ? `${item.city}, ` : ''}{item.country}{item.deadline ? ` · ${relativeDays(item.deadline)}` : ''}</p>
                 </div>
