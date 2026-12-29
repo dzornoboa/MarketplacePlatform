@@ -6,6 +6,7 @@ import { notFound } from 'next/navigation'
 import { requireUserProfile } from '@/lib/auth/guards'
 import { RealtimeRefresh } from '@/components/realtime-refresh'
 import { SubmitButton } from '@/components/submit-button'
+import { DealMessageViewport, DealMessageComposer } from '@/components/deal-message-viewport'
 import { hasCapability, humanize, labelForParticipantType } from '@/lib/auth/access'
 import { date, dateTime, money } from '@/lib/format'
 import { uploadDocument } from '../../documents/actions'
@@ -80,7 +81,7 @@ export default async function DealRoomPage({ params, searchParams }: Props) {
     <div className="deal-room-frame"><div className="deal-room-layout">
       <section className="card deal-thread">
         <h2>Messages</h2>
-        <div className="deal-messages">
+        <DealMessageViewport latestId={messages.at(-1)?.id ?? null}>
           {messagesError && <p className="alert alert-error" role="alert">Could not load messages. Refresh the page to try again.</p>}
           {!messagesError && messages.length === 0 && <p className="muted">No messages yet. Say hello and agree the next steps.</p>}
           {(recentMessages?.length ?? 0) > messageLimit && <p className="muted">Showing the latest {messageLimit} messages.</p>}
@@ -92,10 +93,10 @@ export default async function DealRoomPage({ params, searchParams }: Props) {
               <p>{m.body}</p>
             </div>
           })}
-        </div>
+        </DealMessageViewport>
         {open && <form action={postMessage} className="deal-compose">
           <input type="hidden" name="roomId" value={id} />
-          <textarea name="body" rows={3} maxLength={5000} required placeholder="Write a message to everyone in this room…" />
+          <DealMessageComposer />
           <SubmitButton pendingLabel="Sending…">Send</SubmitButton>
         </form>}
       </section>
@@ -104,7 +105,7 @@ export default async function DealRoomPage({ params, searchParams }: Props) {
         <section className="card">
           <h2>In this room</h2>
           <div className="history-list compact">{(members ?? []).map(m => { const p = personById.get(m.user_id); return <div key={m.user_id}>
-            <strong className="avatar-stack"><Avatar src={p?.avatar_url} name={p?.full_name} size={28} />{p?.full_name ?? 'Participant'}<VerifiedCheck verified={p?.is_verified} />{m.user_id === profile.id ? ' (you)' : ''}</strong><span>{humanize(m.role)} <ParticipantBadge type={p?.participant_type} /></span>
+            <strong className="avatar-stack"><Avatar src={p?.avatar_url} name={p?.full_name} size={28} />{p?.full_name ?? 'Participant'}{p?.system_role && p.system_role !== 'user' ? ' · Staff' : ''}<VerifiedCheck verified={p?.is_verified} />{m.user_id === profile.id ? ' (you)' : ''}</strong><span>{humanize(m.role)} <ParticipantBadge type={p?.participant_type} /></span>
             <p className="muted">{p?.system_role && p.system_role !== 'user' ? 'WTC Accra staff' : labelForParticipantType(p?.participant_type)}{p?.job_title ? ` · ${p.job_title}` : ''}</p>
           </div> })}</div>
           <p className="field-help">Trade Officers, Verification Officers, Administrators and Super Administrators are permanently copied into monitored Deal Rooms so the workflow remains visible and auditable.</p>
