@@ -79,6 +79,7 @@ Every one of the **81** `app/**/page.tsx` files in the route inventory was indiv
 - All 27 member page modules include an authenticated guard call; all 7 editor page modules require the content capability. The 23 admin pages use staff/capability guards, except the legacy `/admin/bids` route which simply redirects to `/admin/deals` under its protected layout.
 - OAuth consent is intentionally public at the route level and checks the Supabase user session before presenting a valid authorization request.
 - Member and staff reports, Admin Insights, and the Site Builder do not all display their own error banners. Some delegate error handling to shared components or may throw to a Next.js error boundary; these paths require explicit failure-injection testing.
+- **F07, P2 fixed in branch:** the staff sidebar described every staff identity as `WTC Accra Staff · WTC Accra Member` regardless of verified membership. It now labels the staff workspace without claiming a particular membership affiliation.
 - **F06, P1 fixed in branch:** the editor Site Builder previously discarded errors from `site_content_blocks`, `site_content_items` and `site_settings` queries, which could render an apparently blank editor. It now fails closed with a retriable error screen, without inviting users to overwrite missing content.
 - Auth and static public pages do not all include empty-state handling because some are document/detail pages where none is required. Static source flags alone are not accessibility findings.
 
