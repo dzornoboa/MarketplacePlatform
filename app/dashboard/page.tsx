@@ -19,32 +19,38 @@ export default async function DashboardPage() {
   const { supabase, profile, claims } = await requireUserProfile()
   const displayName = profile.full_name || String(claims.email ?? 'Member')
 
-  const [state, { count: myListings, error: myListingsError }, { count: openInterest, error: openInterestError }, { data: notifications, error: notificationsError }, { data: activeSub, error: activeSubError }] = await Promise.all([
+  const [state, { count: myListings, error: myListingsError }, { data: notifications, error: notificationsError }, { data: activeSub, error: activeSubError }] = await Promise.all([
     readAccessState(supabase),
     supabase.from('opportunities').select('*', { count: 'exact', head: true }).eq('owner_user_id', profile.id),
-    supabase.from('expressions_of_interest').select('*', { count: 'exact', head: true }).eq('status', 'submitted'),
     supabase.from('notifications').select('*').eq('user_id', profile.id).order('created_at', { ascending: false }).limit(5),
     supabase.from('subscriptions').select('plan_code,ends_at').eq('status', 'active').limit(1).maybeSingle(),
   ])
   // Deal-flow KPIs: the member's listings, deals placed and received, matches and connections.
   const [{ data: myOpps, error: myOppsError }, { data: myDeals, error: myDealsError }, { data: recvDeals, error: recvDealsError }, { data: myMatches, error: myMatchesError }, { data: myConns, error: connectionError }, { data: mySaved, error: mySavedError }] = await Promise.all([
-    supabase.from('opportunities').select('id,status,capital_required').eq('owner_user_id', profile.id),
+    supabase.from('opportunities').select('id,status,capital_required,capital_required_usd,currency,intent').eq('owner_user_id', profile.id),
     supabase.from('expressions_of_interest').select('status').eq('applicant_id', profile.id),
     supabase.from('expressions_of_interest').select('status,opportunity_id').neq('applicant_id', profile.id),
     supabase.from('matches').select('status').eq('user_id', profile.id),
     supabase.from('connections').select(connectionColumns).or(`requester_id.eq.${profile.id},addressee_id.eq.${profile.id}`),
     supabase.from('saved_opportunities').select('opportunity_id'),
   ])
-  const activityLoadFailed = [myListingsError, openInterestError, notificationsError, activeSubError, myOppsError, myDealsError, recvDealsError, myMatchesError, mySavedError, connectionError].some(Boolean)
+  const activityLoadFailed = [myListingsError, notificationsError, activeSubError, myOppsError, myDealsError, recvDealsError, myMatchesError, mySavedError, connectionError].some(Boolean)
   const activityWarning = activityLoadFailed && (
     <p className="alert alert-error" role="alert">Some dashboard activity could not be loaded. Refresh the page to try again.</p>
   )
   const tally = (rows: Array<{ status: string }> | null) => { const o: Record<string, number> = {}; for (const r of rows ?? []) o[r.status] = (o[r.status] ?? 0) + 1; return o }
+  // Scope received deal KPIs to opportunities this account owns, independent
+  // of broader staff visibility granted by RLS.
+  const ownedOpportunityIds = new Set((myOpps ?? []).map(o => o.id))
+  const receivedDeals = (recvDeals ?? []).filter(d => ownedOpportunityIds.has(d.opportunity_id))
+  const openInterest = receivedDeals.filter(d => d.status === 'submitted').length
   const relationships = connectionByMember(myConns ?? [], profile.id)
-  const oppT = tally(myOpps), dealT = tally(myDeals), recvT = tally(recvDeals), matchT = tally(myMatches), connT = tally([...relationships.values()])
+  const oppT = tally(myOpps), dealT = tally(myDeals), recvT = tally(receivedDeals), matchT = tally(myMatches), connT = tally([...relationships.values()])
   const savedIds = new Set((mySaved ?? []).map(row => row.opportunity_id))
-  const capitalSought = (myOpps ?? []).filter(o => o.status === 'published').reduce((sum, o) => sum + Number(o.capital_required ?? 0), 0)
-  const hasDealActivity = (myOpps ?? []).length + (myDeals ?? []).length + (recvDeals ?? []).length + (myMatches ?? []).length > 0
+  const fundingListings = (myOpps ?? []).filter(o => o.status === 'published' && o.intent === 'seeking_investment')
+  const capitalSoughtUsd = fundingListings.reduce((sum, o) => sum + (o.capital_required_usd != null ? Number(o.capital_required_usd) : o.currency === 'USD' ? Number(o.capital_required ?? 0) : 0), 0)
+  const unconvertedFunding = fundingListings.filter(o => o.capital_required_usd == null && o.currency !== 'USD').length
+  const hasDealActivity = (myOpps ?? []).length + (myDeals ?? []).length + receivedDeals.length + (myMatches ?? []).length > 0
 
   const adminRole = isAdminRole(profile.system_role)
   const adminMfaReady = adminRole && claims.aal === 'aal2'
@@ -283,15 +289,15 @@ export default async function DashboardPage() {
     {hasDealActivity && <section className="card">
       <h2>Your deal flow</h2>
       <div className="dashboard-grid deal-kpis">
-        <article className="metric-card"><span>Listings</span><strong>{(myOpps ?? []).length}</strong><p>{oppT.published ?? 0} live · {money(capitalSought)} sought</p></article>
-        <article className="metric-card"><span>Deals received</span><strong>{(recvDeals ?? []).length}</strong><p>{recvT.under_review ?? 0} to answer · {recvT.accepted ?? 0} accepted</p></article>
+        <article className="metric-card"><span>Listings</span><strong>{(myOpps ?? []).length}</strong><p>{oppT.published ?? 0} live · {money(capitalSoughtUsd, 'USD')} sought{unconvertedFunding ? ` · ${unconvertedFunding} unconverted listing(s) excluded` : ''}</p></article>
+        <article className="metric-card"><span>Deals received</span><strong>{receivedDeals.length}</strong><p>{recvT.under_review ?? 0} to answer · {recvT.accepted ?? 0} accepted</p></article>
         <article className="metric-card"><span>Deals placed</span><strong>{(myDeals ?? []).length}</strong><p>{dealT.submitted ?? 0} in due diligence · {dealT.accepted ?? 0} accepted</p></article>
         <article className="metric-card"><span>Matches</span><strong>{(myMatches ?? []).length}</strong><p>{matchT.shortlisted ?? 0} shortlisted · {(mySaved ?? []).length} saved</p></article>
         <article className="metric-card"><span>Connections</span><strong>{connT.accepted ?? 0}</strong><p>{connT.pending ?? 0} pending</p></article>
       </div>
       <div className="insight-grid">
         {(myOpps ?? []).length > 0 && <BarChart title="Your listings by status" data={Object.entries(oppT).map(([k, v]) => ({ label: humanize(k), value: v }))} height={120} />}
-        {((myDeals ?? []).length + (recvDeals ?? []).length) > 0 && <BarChart title="Deals by stage (placed + received)" data={Object.entries(tally([...(myDeals ?? []), ...(recvDeals ?? [])])).map(([k, v]) => ({ label: humanize(k), value: v }))} height={120} />}
+        {((myDeals ?? []).length + receivedDeals.length) > 0 && <BarChart title="Deals by stage (placed + received)" data={Object.entries(tally([...(myDeals ?? []), ...receivedDeals])).map(([k, v]) => ({ label: humanize(k), value: v }))} height={120} />}
       </div>
     </section>}
 
