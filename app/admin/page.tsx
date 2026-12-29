@@ -32,7 +32,7 @@ export default async function AdminPage() {
     tally(supabase, 'profiles', 'account_status'), tally(supabase, 'profiles', 'verification_status'),
     supabase.from('subscription_plans').select('code,price_usd').throwOnError(),
     supabase.from('subscriptions').select('plan_code').eq('status', 'active').throwOnError(),
-    supabase.from('payments').select('amount,paid_at').eq('status', 'paid').throwOnError(),
+    supabase.from('payments').select('amount,currency,paid_at').eq('status', 'paid').throwOnError(),
     admin ? supabase.from('audit_events').select('*').order('created_at', { ascending: false }).limit(12).throwOnError() : Promise.resolve({ data: [] }),
     supabase.from('notifications').select('id,kind,title,body,href,created_at,read_at').eq('user_id', profile.id).order('created_at', { ascending: false }).limit(8).throwOnError(),
     supabase.from('profiles').select('id,full_name,participant_type,verification_status,created_at').order('created_at', { ascending: false }).limit(5).throwOnError(),
@@ -40,8 +40,11 @@ export default async function AdminPage() {
   ])
   const priceByCode = new Map((plans ?? []).map(p => [p.code, Number(p.price_usd)]))
   const recurringValue = (activeSubs ?? []).reduce((s, x) => s + (priceByCode.get(x.plan_code) ?? 0), 0)
-  const received = (paidRows ?? []).reduce((s, p) => s + Number(p.amount), 0)
-  const receivedThisMonth = (paidRows ?? []).filter(p => p.paid_at && new Date(p.paid_at).getMonth() === new Date().getMonth() && new Date(p.paid_at).getFullYear() === new Date().getFullYear()).reduce((s, p) => s + Number(p.amount), 0)
+  // Never mix GHS and USD payment amounts in a single USD KPI.
+  const usdPaidRows = (paidRows ?? []).filter(p => p.currency === 'USD')
+  const excludedOtherCurrencies = (paidRows ?? []).length - usdPaidRows.length
+  const received = usdPaidRows.reduce((s, p) => s + Number(p.amount), 0)
+  const receivedThisMonth = usdPaidRows.filter(p => p.paid_at && new Date(p.paid_at).getMonth() === new Date().getMonth() && new Date(p.paid_at).getFullYear() === new Date().getFullYear()).reduce((s, p) => s + Number(p.amount), 0)
 
   const actorIds = [...new Set((recentAudit ?? []).map(e => e.actor_id).filter((x): x is string => !!x))]
   const { data: actors } = actorIds.length ? await supabase.from('profiles').select('id,full_name').in('id', actorIds).throwOnError() : { data: [] }
@@ -78,7 +81,7 @@ export default async function AdminPage() {
     <section className="dashboard-grid">
       <article className="metric-card"><span>Members</span><strong>{sum(members)}</strong><p>{verif.verified ?? 0} verified · {verif.pending_review ?? 0} in review · {members.active ?? 0} active accounts{(members.suspended ?? 0) + (members.disabled ?? 0) > 0 ? ` · ${(members.suspended ?? 0) + (members.disabled ?? 0)} blocked` : ''}</p><Link href="/admin/users">Members →</Link></article>
       <article className="metric-card"><span>Active subscriptions</span><strong>{subs.active ?? 0}</strong><p>{can('finance') ? `Annual list value ${money(recurringValue)}` : 'Members with marketplace access'}{subs.expired ? ` · ${subs.expired} expired` : ''}</p><Link href="/admin/subscriptions?status=active">Subscriptions →</Link></article>
-      {can('finance') && <article className="metric-card"><span>Payments received</span><strong>{money(received)}</strong><p>{pay.paid ?? 0} payment{(pay.paid ?? 0) === 1 ? '' : 's'} · {money(receivedThisMonth)} this month</p><Link href="/admin/payments?status=paid">Payments →</Link></article>}
+      {can('finance') && <article className="metric-card"><span>USD payments received</span><strong>{money(received, 'USD')}</strong><p>{usdPaidRows.length} USD payment{usdPaidRows.length === 1 ? '' : 's'} · {money(receivedThisMonth, 'USD')} this month{excludedOtherCurrencies ? ` · ${excludedOtherCurrencies} non-USD payment(s) excluded` : ''}</p><Link href="/admin/payments?status=paid">Payments →</Link></article>}
       <article className="metric-card"><span>Live Deals</span><strong>{opp.published ?? 0}</strong><p>{sum(bids)} deal request{sum(bids) === 1 ? '' : 's'} · {bids.accepted ?? 0} connected</p><Link href="/opportunities">Public Deals →</Link></article>
     </section>
 
