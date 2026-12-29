@@ -21,3 +21,17 @@ export async function updateMatchStatus(formData: FormData) {
   revalidatePath('/dashboard/matches')
   redirect(`/dashboard/matches?message=${encodeURIComponent('Match updated.')}`)
 }
+
+/** Explicit refresh instead of mutating data on every GET request. */
+export async function refreshMatches() {
+  const supabase = await createClient()
+  const { data: claims } = await supabase.auth.getClaims()
+  if (!claims?.claims?.sub) redirect('/login')
+  const { error } = await supabase.rpc('refresh_my_matches')
+  if (error) {
+    // Do not leak backend policy/function details into a member-facing error.
+    redirect('/dashboard/matches?error=' + encodeURIComponent('Recommendations could not be recalculated. Your existing matches are still available; WTC Accra support can investigate if this continues.'))
+  }
+  revalidatePath('/dashboard/matches')
+  redirect('/dashboard/matches?message=' + encodeURIComponent('Recommendations refreshed.'))
+}
