@@ -1,6 +1,7 @@
 import { ConnectionStatus } from '@/components/connection-status'
 import { connectionByMember } from '@/lib/connections'
 import { RealtimeRefresh } from '@/components/realtime-refresh'
+import { NetworkPagedList } from '@/components/network-paged-list'
 import Link from 'next/link'
 import { VerifiedCheck } from '@/components/verified-check'
 import { ParticipantBadge } from '@/components/participant-badge'
@@ -77,7 +78,7 @@ export default async function NetworkPage({ searchParams }: Props) {
 
     {incoming.length > 0 && <section>
       <h2>Requests for you ({incoming.length})</h2>
-      <div className="opportunity-list">{incoming.map(item => {
+      <NetworkPagedList label="Requests for you" variant="cards" pageSize={6}>{incoming.map(item => {
         const person = personById.get(item.requester_id)
         return <article className="card opportunity-card" id={`request-${item.id}`} key={item.id}>
           <div className="opportunity-head">
@@ -98,7 +99,7 @@ export default async function NetworkPage({ searchParams }: Props) {
             </div>
           </form>
         </article>
-      })}</div>
+      })}</NetworkPagedList>
     </section>}
 
     {!connectionsError && <section className="split-grid">
@@ -106,7 +107,7 @@ export default async function NetworkPage({ searchParams }: Props) {
         <h2>Connected ({accepted.length})</h2>
         {accepted.length === 0
           ? <p className="muted">No accepted connections yet.</p>
-          : <div className="history-list">{accepted.map(item => {
+          : <NetworkPagedList label="Connected members" variant="history" pageSize={6}>{accepted.map(item => {
               const otherId = item.requester_id === profile.id ? item.addressee_id : item.requester_id
               const person = personById.get(otherId)
               return <div key={item.id}>
@@ -114,20 +115,20 @@ export default async function NetworkPage({ searchParams }: Props) {
                 <span>Accepted · {humanize(item.intent)}</span>
                 <p className="muted">{person ? labelForParticipantType(person.participant_type) : ''} · connected {dateTime(item.responded_at ?? item.created_at)}</p>
               </div>
-            })}</div>}
+            })}</NetworkPagedList>}
       </div>
       <div className="card">
         <h2>Pending & Previous Requests ({outgoing.length})</h2>
         {outgoing.length === 0
           ? <p className="muted">No outstanding or previous unaccepted connection requests. Accepted contacts appear in Connected.</p>
-          : <div className="history-list">{outgoing.map(item => {
+          : <NetworkPagedList label="Pending and previous requests" variant="history" pageSize={6}>{outgoing.map(item => {
               const person = personById.get(item.addressee_id)
               return <div key={item.id}>
                 <strong>{person ? <Link href={`/dashboard/members/${item.addressee_id}`}>{person.full_name}</Link> : 'Member'}</strong>
                 <p className="muted">{humanize(item.intent)} · Sent {dateTime(item.created_at)}</p>
                 <ConnectionStatus row={item} viewer={profile.id} returnTo="/dashboard/network" />
               </div>
-            })}</div>}
+            })}</NetworkPagedList>}
       </div>
     </section>}
 
@@ -150,7 +151,7 @@ export default async function NetworkPage({ searchParams }: Props) {
         ? <p className="alert alert-error" role="alert">Could not load the member directory. Refresh the page to try again.</p>
         : (directory ?? []).length === 0
         ? <section className="card empty-state"><BrandCircle /><h2>No members match</h2><p>Widen your search, or check back as WTC Accra verifies more participants.</p></section>
-        : <div className="member-grid">{(directory ?? []).map(person => {
+        : <><NetworkPagedList label="Member directory" variant="members" pageSize={12}>{(directory ?? []).map(person => {
           const connection = relationship.get(person.id)
           return <article className="card member-card" key={person.id}>
             <Link className="member-identity member-identity-link" href={`/dashboard/members/${person.id}`}>
@@ -191,7 +192,7 @@ export default async function NetworkPage({ searchParams }: Props) {
               </button>
             </form>
           </article>
-        })}</div>}
+        })}</NetworkPagedList>{(directory ?? []).length >= 200 && <p className="field-help network-directory-limit">Showing the first 200 matching members. Refine your name, participant type or country search to find others.</p>}</>}
     </section>
   </div>
 }
