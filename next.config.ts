@@ -17,6 +17,9 @@ const securityHeaders = [
 const nextConfig: NextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
+  // ExcelJS is server-only. Keep patched unzipper external so Turbopack does
+  // not try to statically resolve its optional AWS S3 integration.
+  serverExternalPackages: ['exceljs', 'unzipper'],
   experimental: {
     // Uploads travel through server actions, so the body limit is raised.
     serverActions: { bodySizeLimit: '1100kb' },
