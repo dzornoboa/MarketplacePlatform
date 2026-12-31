@@ -53,10 +53,10 @@ export const PLATFORM_PAGES: PlatformPage[] = [
 ]
 
 export const PLATFORM_FACTS = `
-Access model: joining and posting deals are free. Restricted deal details and networking are tier-based: Business US$1,000/year after completed/verified profile; WTC Accra Member US$500/year; WTCA Member US$1,500/year after verification; Investors discover teasers free and request access to protected details. A 1% success fee applies to successfully closed deals.
+Access model: Participant categories are Investor, Business, WTC Accra Member and WTCA Member. Commercial membership and success-fee rules are being aligned with Marketplace V2; do not quote any static fee, access cost or expiry as currently payable. Always direct members to their signed-in Billing page for the effective plan, approved prices, status and terms. A proposed 1% success fee is calculated on eligible verified closed deals, subject to finalized agreements and finance controls.
 Deals: a deal request is monitored by WTC Accra before the owner sees it. Match access requests remain locked until approved, then a monitored Deal Room opens.
 Listings: members create a draft, submit it for review; the trade desk publishes, requests changes or rejects. Owners can withdraw (unpublish), edit and delete.
-Plans: grouped by participant type. WTC member plans need an @wtcaccra.com email; institutional, government and DFI plans need a verified organisation and WTC Accra approval after payment. Expired plans pause marketplace access until renewed.
+Plans: grouped by participant type and approved verification. Financial restrictions, identity checks and plan eligibility must be read from current platform access data; never infer entitlement from the user's self-selected participant category.
 Matches: listings are scored automatically against a member's mandate or buying requirements.
 Support: members open requests under Support; staff reply from the support desk. Password resets are emailed from Forgot password (or by support).
 Payments in test mode are simulated; live mode uses the payment provider.
