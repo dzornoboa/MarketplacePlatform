@@ -7,7 +7,23 @@ export const maxDuration = 35
 
 type MCPTool = { name: string; description?: string; inputSchema?: unknown; annotations?: { readOnlyHint?: boolean } }
 const fail = (error: string, status: number) => NextResponse.json({ ok: false, error }, { status })
-const configured = () => (process.env.AI_APPROVED_MCP_ENDPOINTS || '').split(',').map(s => s.trim()).filter(Boolean)
+const safeEndpoint = (raw: string): boolean => {
+  try {
+    const url = new URL(raw)
+    const hostname = url.hostname.toLowerCase()
+    return url.protocol === 'https:' && url.port === '' && !url.username && !url.password &&
+      !url.hash && !url.search &&
+      /^[a-z0-9.-]+$/.test(hostname) && hostname.includes('.') &&
+      !hostname.endsWith('.local') && !hostname.endsWith('.internal') &&
+      !hostname.endsWith('.localhost') && !hostname.endsWith('.test') &&
+      !hostname.endsWith('.example') && !/^\\d/.test(hostname) &&
+      !hostname.includes('metadata') && hostname !== 'localhost'
+  } catch { return false }
+}
+const configured = () => (process.env.AI_APPROVED_MCP_ENDPOINTS || '')
+  .split(',').map(s => s.trim()).filter(safeEndpoint)
+const approvedTools = () => new Set((process.env.AI_APPROVED_MCP_READONLY_TOOLS || '')
+  .split(',').map(s => s.trim()).filter(Boolean))
 export async function GET() {
   const supabase = await createClient()
   const { data } = await supabase.auth.getClaims()
@@ -55,7 +71,7 @@ export async function POST(request: Request) {
   } | null
   const endpoint = input && typeof input.endpoint === 'string' ? input.endpoint : ''
   const allowlist = configured()
-  if (!endpoint || !allowlist.includes(endpoint) || !endpoint.startsWith('https://')) return fail('This MCP endpoint has not been approved by WTC Accra administrators.', 403)
+  if (!endpoint || !allowlist.includes(endpoint) || !safeEndpoint(endpoint)) return fail('This MCP endpoint has not been approved by WTC Accra administrators.', 403)
   const token = typeof input?.token === 'string' ? input.token : ''
   if (token.length > 600 || /[\r\n]/.test(token)) return fail('Invalid connector token.', 400)
   if (input?.action !== 'list' && input?.action !== 'call') return fail('Unsupported MCP action.', 400)
@@ -70,14 +86,16 @@ export async function POST(request: Request) {
     // direct tool requests after initialize, while server sessions remain valid.
     const listed = await jsonRPC(endpoint, token, { jsonrpc: '2.0', id: 2, method: 'tools/list', params: {} }, controller.signal, session)
     const all = (Array.isArray(listed.result?.tools) ? listed.result.tools : []) as MCPTool[]
-    const readonly = all.filter(t => t.annotations?.readOnlyHint === true && /^[a-zA-Z][\w.\/-]{0,100}$/.test(t.name))
+    const manuallyApproved = approvedTools()
+    const readonly = all.filter(t => manuallyApproved.has(t.name) && t.annotations?.readOnlyHint === true && /^[a-zA-Z][\w.\/-]{0,100}$/.test(t.name))
     if (input.action === 'list') return NextResponse.json({
       ok: true, tools: readonly.slice(0, 25).map(t => ({ name: t.name, description: (t.description || '').slice(0, 250), inputSchema: t.inputSchema })),
       blocked: all.length - readonly.length,
     })
     const name = typeof input.tool === 'string' ? input.tool : ''
-    if (!readonly.some(t => t.name === name)) return fail('This MCP tool is not explicitly marked read-only and is not permitted.', 403)
+    if (!readonly.some(t => t.name === name)) return fail('This MCP tool has not passed WTC Accra administrator approval and read-only verification.', 403)
     const args = input.arguments
+    // Never auto-populate tool arguments with sensitive platform context.
     if (!args || typeof args !== 'object' || Array.isArray(args) || JSON.stringify(args).length > 3000) return fail('Tool arguments must be a small JSON object.', 400)
     const result = await jsonRPC(endpoint, token, { jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name, arguments: args } }, controller.signal, session)
     return NextResponse.json({ ok: true, result: JSON.stringify(result.result).slice(0, 12000) }, {
