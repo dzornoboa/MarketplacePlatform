@@ -72,7 +72,7 @@ export default async function FeedPage({ searchParams }: Props) {
     lock.locked ? Promise.resolve({ data: [] }) : supabase.rpc('public_listing_facets'),
     lock.locked ? Promise.resolve({ data: [] }) : supabase.from('opportunities').select('region').eq('status', 'published').not('region', 'is', null).limit(1000),
     supabase.from('saved_opportunities').select('opportunity_id').eq('user_id', profile.id),
-    supabase.from('connections').select(`${connectionColumns},opportunity_id`).eq('requester_id', profile.id),
+    supabase.from('connections').select(`${connectionColumns},opportunity_id`) .eq('requester_id', profile.id).order('created_at', { ascending: true }),
   ])
 
   const followingSet = new Set(followingIds)
@@ -223,11 +223,11 @@ export default async function FeedPage({ searchParams }: Props) {
                 </form>
                 {(() => {
                   const request = connectionByDeal.get(`${item.id}:${item.owner_user_id}`)
-                  if (request?.status === 'accepted' || request?.status === 'pending') {
+                  if (request && request.status !== 'withdrawn') {
                     return <ConnectionStatus row={request} viewer={profile.id} returnTo="/dashboard/feed" />
                   }
                   return <details className="eoi-block connect-block">
-                    <summary>Request Connection About This Deal</summary>
+                    <summary>{request?.status === 'withdrawn' ? 'Request Connection Again' : 'Request Connection About This Deal'}</summary>
                     <form action={requestConnection} className="form-stack">
                       <input type="hidden" name="addressee" value={item.owner_user_id} />
                       <input type="hidden" name="opportunityId" value={item.id} />
