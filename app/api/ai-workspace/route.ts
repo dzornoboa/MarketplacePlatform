@@ -4,6 +4,7 @@ import { allow } from '@/lib/security/throttle'
 import { OUT_OF_SCOPE_REPLY, cleanDraft, isWorkspaceTask, outOfScope } from '@/lib/ai/workspace-policy'
 import { freePlatformAgent, type LocalAgentRecord } from '@/lib/ai/free-platform-agent'
 import { generateWithUserKey, isModelProvider } from '@/lib/ai/user-model-provider'
+import { prohibitedPlatformRequest, SAFE_REQUEST_REPLY } from '@/lib/ai/workspace-safety'
 
 export const dynamic = 'force-dynamic'
 export const maxDuration = 60
@@ -31,6 +32,8 @@ export async function POST(request: Request) {
   if (!isWorkspaceTask(input.task)) return deny('Choose a supported AI task.', 400)
   if (typeof input.message !== 'string' || !input.message.trim() || input.message.length > 3000) return deny('Describe your request in 1 to 3,000 characters.', 400)
   const message = input.message.trim()
+  // Reject prohibited requests before retrieving platform records or calling a model.
+  if (prohibitedPlatformRequest(message)) return NextResponse.json({ ok: true, answer: SAFE_REQUEST_REPLY, engine: 'safety', context: [] }, { headers: { 'Cache-Control': 'no-store' } })
   if (input.task === 'chat' && outOfScope(message)) {
     return NextResponse.json({ ok: true, answer: OUT_OF_SCOPE_REPLY, source: 'scope', context: [] })
   }
