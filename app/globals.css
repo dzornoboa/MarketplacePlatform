@@ -1804,3 +1804,13 @@ h1,h2,h3,h4,
 .network-page-jump select{border:1px solid var(--line-strong);border-radius:var(--radius);padding:8px;background:#fff;max-width:120px}
 .network-directory-limit{margin-top:12px}
 @media(max-width:680px){.network-page-nav{align-items:flex-start}.network-request-grid,.network-member-grid{grid-template-columns:minmax(0,1fr)}}
+
+
+/* Entire Deal Room preview opens its messages, without nested links or controls. */
+.deal-room-card-link{display:flex;flex-direction:column;color:inherit;text-decoration:none;cursor:pointer;transition:border-color .18s,box-shadow .18s,transform .18s}
+.deal-room-card-link:hover{border-color:var(--wtc-navy);box-shadow:0 8px 26px rgba(18,51,79,.13);transform:translateY(-2px)}
+.deal-room-card-link:focus-visible{outline:3px solid var(--wtc-orange,#dc5b03);outline-offset:3px}
+.deal-room-card-link h3{color:var(--wtc-navy)}
+.deal-room-card-link:hover h3{text-decoration:underline}
+.deal-room-card-link .deal-room-open{align-self:flex-start;pointer-events:none}
+@media(prefers-reduced-motion:reduce){.deal-room-card-link{transition:none}.deal-room-card-link:hover{transform:none}}
