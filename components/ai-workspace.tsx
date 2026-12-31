@@ -49,7 +49,7 @@ export function AiWorkspace() {
       const data = await res.json()
       if (!res.ok || !data.ok) throw new Error(data.error || 'The AI service could not respond.')
       if (task === 'chat') {
-        setHistory(old => [...old, { role: 'user', text: question }, { role: 'assistant', text: data.answer }].slice(-30))
+        setHistory(old => [...old, { role: 'user' as const, text: question }, { role: 'assistant' as const, text: String(data.answer) }].slice(-30))
       }
       setDraft(data.answer)
       setSources(data.context || [])
