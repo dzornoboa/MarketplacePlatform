@@ -48,14 +48,14 @@ export default async function DealRoomsPage() {
             return member.user_id === profile.id ? 'You' : person?.full_name ?? 'Participant'
           })
           const extraParticipants = Math.max(0, roomMembers.length - participantNames.length)
-          return <article className="card deal-room-card" key={room.id}>
+          return <Link className="card deal-room-card deal-room-card-link" href={`/dashboard/deal-rooms/${room.id}`} aria-label={`Open Deal Room: ${opportunity?.title ?? 'Opportunity'}`} key={room.id}>
             <div className="deal-room-card-head">
               <span className={room.status === 'active' ? 'status-dot status-verified' : 'status-dot'}>{humanize(room.status)}</span>
               <span className="deal-room-date">{date(room.created_at)}</span>
             </div>
 
             <div className="deal-room-card-copy">
-              <h3><Link href={`/dashboard/deal-rooms/${room.id}`}>{opportunity?.title ?? 'Opportunity'}</Link></h3>
+              <h3>{opportunity?.title ?? 'Opportunity'}</h3>
               <p className="muted">{opportunity ? [opportunity.sector, opportunity.country].filter(Boolean).join(' · ') : 'Private Transaction'}</p>
             </div>
 
@@ -74,8 +74,8 @@ export default async function DealRoomsPage() {
               <p>{roomDocs[0]?.file_name}</p>
             </div>}
 
-            <Link className="button button-primary deal-room-open" href={`/dashboard/deal-rooms/${room.id}`}>Open Deal Room</Link>
-          </article>
+            <span className="button button-primary deal-room-open">Open Deal Room</span>
+          </Link>
         })}</div>}
   </div>
 }
