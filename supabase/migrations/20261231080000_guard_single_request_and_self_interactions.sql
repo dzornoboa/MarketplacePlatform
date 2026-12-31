@@ -78,6 +78,38 @@ begin
   if duplicate_exists then
     raise exception 'A request for this member or deal already exists. Withdraw it before requesting again';
   end if;
+
+  -- A linked deal has one active request across all three workflows, not
+  -- one separate request per button on the listing detail page.
+  if new.opportunity_id is not null then
+    if tg_table_name = 'connections' and not exists (
+      select 1 from public.opportunities o
+      where o.id = new.opportunity_id and o.owner_user_id = new.addressee_id
+    ) then
+      raise exception 'The selected member does not own this deal';
+    end if;
+    if tg_table_name <> 'expressions_of_interest' and exists (
+      select 1 from public.expressions_of_interest e
+      where e.applicant_id = actor and e.opportunity_id = new.opportunity_id
+        and e.status::text <> 'withdrawn'
+    ) then
+      raise exception 'A deal request already exists. Withdraw it before requesting access again';
+    end if;
+    if tg_table_name <> 'introductions' and exists (
+      select 1 from public.introductions i
+      where i.requester_id = actor and i.opportunity_id = new.opportunity_id
+        and i.status::text <> 'withdrawn'
+    ) then
+      raise exception 'An introduction request already exists. Withdraw it before requesting access again';
+    end if;
+    if tg_table_name <> 'connections' and exists (
+      select 1 from public.connections c
+      where c.requester_id = actor and c.opportunity_id = new.opportunity_id
+        and c.status::text <> 'withdrawn'
+    ) then
+      raise exception 'A connection request for this deal already exists. Withdraw it before requesting again';
+    end if;
+  end if;
   return new;
 end;
 $$;
