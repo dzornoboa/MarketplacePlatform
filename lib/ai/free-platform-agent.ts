@@ -1,5 +1,5 @@
-import { PLATFORM_PAGES, PLATFORM_FACTS, findPages } from '@/lib/ai/platform-map'
-import { OUT_OF_SCOPE_REPLY, outOfScope, type WorkspaceTask } from '@/lib/ai/workspace-policy'
+import { PLATFORM_PAGES, PLATFORM_FACTS, findPages } from './platform-map.ts'
+import { OUT_OF_SCOPE_REPLY, outOfScope, type WorkspaceTask } from './workspace-policy.ts'
 
 export type LocalAgentRecord = {
   profile: { full_name: string | null; job_title: string | null; country: string | null; participant_type: string | null; verification_status: string | null }
