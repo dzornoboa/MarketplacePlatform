@@ -48,7 +48,7 @@ export default async function OpportunitiesPage({ searchParams }: Props) {
   const [{ data: published, error: publishedError }, { data: mine }, { data: sentInterests, error: interestsError }, { data: savedRows, error: savedError }, { data: facets, error: facetsError }, typeCounts] = await Promise.all([
     browseLock.locked ? Promise.resolve({ data: [], error: null }) : query,
     supabase.from('opportunities').select('*').eq('owner_user_id', profile.id).order(mineSort === 'title' ? 'title' : mineSort === 'status' ? 'status' : 'updated_at', { ascending: mineSort !== 'updated' }),
-    supabase.from('expressions_of_interest').select('id,opportunity_id,status').eq('applicant_id', profile.id),
+    supabase.from('expressions_of_interest').select('id,opportunity_id,status').eq('applicant_id', profile.id).order('created_at', { ascending: true }),
     supabase.from('saved_opportunities').select('opportunity_id'),
     browseLock.locked ? Promise.resolve({ data: [], error: null }) : supabase.rpc('public_listing_facets'),
     browseLock.locked ? [] : Promise.all(opportunityKinds.map(async type => {
@@ -205,7 +205,7 @@ export default async function OpportunitiesPage({ searchParams }: Props) {
               </form>}
               {!own && !interestsError && (() => {
                 const request = interestByOpportunity.get(item.id)
-                if (request) return <div className="request-state-row">
+                if (request && request.status !== 'withdrawn') return <div className="request-state-row">
                   <span className={`status-dot status-eoi-${request.status}`}>{requestLabel(request.status)}</span>
                   {(request.status === 'submitted' || request.status === 'under_review') && <form action={withdrawDeal}>
                     <input type="hidden" name="eoiId" value={request.id} />
@@ -214,11 +214,11 @@ export default async function OpportunitiesPage({ searchParams }: Props) {
                   <Link className="arrow-link" href="/dashboard/interests">Track Deal →</Link>
                 </div>
                 return <details className="eoi-block">
-                  <summary>Express Interest</summary>
+                  <summary>{request?.status === 'withdrawn' ? 'Send Deal Request Again' : 'Express Interest'}</summary>
                   <form action={expressInterest} className="form-stack">
                     <input type="hidden" name="opportunityId" value={item.id} />
                     <label>Message To The Owner<textarea name="message" rows={4} minLength={20} maxLength={3000} required placeholder="Introduce yourself and explain the fit." /></label>
-                    <SubmitButton>Send Deal Request</SubmitButton>
+                    <SubmitButton>{request?.status === 'withdrawn' ? 'Resend Withdrawn Request' : 'Send Deal Request'}</SubmitButton>
                   </form>
                 </details>
               })()}
