@@ -53,7 +53,7 @@ export function NotificationList({ items }: { items: Item[] }) {
         </div>
         <div className="notification-meta">
           <span>{dateTime(item.created_at)}</span>
-          {href && <Link className="arrow-link" href={href} prefetch={false}>Open →</Link>}
+          {href && <Link className="arrow-link notification-stretched-link" href={href} prefetch={false} aria-label={`Open notification: ${item.title}`}>Open →</Link>}
         </div>
       </article>
     })}</div>
