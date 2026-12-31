@@ -29,6 +29,7 @@ export function MemberTopNav({ profile, unreadCount = 0, hasStaffConsole = false
     { href: '/dashboard/network', label: 'My Network', icon: '◎' },
     { href: '/dashboard/opportunities', label: 'Listings', icon: '▣' },
     { href: '/dashboard/deal-rooms', label: 'Messages', icon: '✉' },
+    { href: '/dashboard/ai-workspace', label: 'AI', icon: '✦' },
     { href: '/dashboard/notifications', label: 'Notifications', icon: '●', badge: unreadCount },
     { href: '/', label: 'Back to website', icon: '↗' },
   ]
@@ -80,6 +81,7 @@ export function MemberTopNav({ profile, unreadCount = 0, hasStaffConsole = false
               <Link href="/dashboard/deal-rooms">Deal Rooms {!hasAccess && <span aria-label="Restricted">🔒</span>}</Link>
               <Link href="/dashboard/notifications">Notifications {unreadCount > 0 && <span className="nav-badge">{unreadCount > 99 ? '99+' : unreadCount}</span>}</Link>
               <Link href="/dashboard/reports">Reports {!hasAccess && <span className="module-state-badge">Limited</span>}</Link>
+              <Link href="/dashboard/ai-workspace">AI Workspace</Link>
             </div>
 
             <div className="member-me-section">
