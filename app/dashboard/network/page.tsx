@@ -53,6 +53,7 @@ export default async function NetworkPage({ searchParams }: Props) {
     supabase.from('connections').select('*').or(`requester_id.eq.${profile.id},addressee_id.eq.${profile.id}`).order('created_at', { ascending: false }),
   ])
 
+  const visibleDirectory = (directory ?? []).filter(person => person.id !== profile.id)
   const counterpartIds = [...new Set((connections ?? []).flatMap(c => [c.requester_id, c.addressee_id]))]
     .filter(id => id !== profile.id)
   const { data: counterparts } = counterpartIds.length
@@ -149,9 +150,9 @@ export default async function NetworkPage({ searchParams }: Props) {
 
       {directoryError
         ? <p className="alert alert-error" role="alert">Could not load the member directory. Refresh the page to try again.</p>
-        : (directory ?? []).length === 0
+        : visibleDirectory.length === 0
         ? <section className="card empty-state"><BrandCircle /><h2>No members match</h2><p>Widen your search, or check back as WTC Accra verifies more participants.</p></section>
-        : <><NetworkPagedList label="Member directory" variant="members" pageSize={12}>{(directory ?? []).map(person => {
+        : <><NetworkPagedList label="Member directory" variant="members" pageSize={12}>{visibleDirectory.map(person => {
           const connection = relationship.get(person.id)
           return <article className="card member-card" key={person.id}>
             <Link className="member-identity member-identity-link" href={`/dashboard/members/${person.id}`}>
@@ -165,9 +166,9 @@ export default async function NetworkPage({ searchParams }: Props) {
             <p className="field-help">{[person.city, person.country].filter(Boolean).join(', ') || 'Location not set'}</p>
 
             {connection && <ConnectionStatus row={connection} viewer={profile.id} returnTo="/dashboard/network" />}
-            {!connectionsError && (!connection || connection.status === 'declined' || connection.status === 'withdrawn')
+            {!connectionsError && (!connection || connection.status === 'withdrawn')
                 ? <details className="eoi-block connect-block">
-                    <summary>Connect</summary>
+                    <summary>{connection?.status === 'withdrawn' ? 'Request Again' : 'Connect'}</summary>
                     <form action={requestConnection} className="form-stack">
                       <input type="hidden" name="addressee" value={person.id} />
                       <input type="hidden" name="returnTo" value="/dashboard/network" />
