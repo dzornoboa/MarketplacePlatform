@@ -7,6 +7,7 @@ import { moderationError } from '@/lib/ai/content-moderation'
 import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
+import { requestDecision } from '@/lib/requests/eligibility'
 import { dealCategories, categoryTag } from '@/lib/deals/categories'
 import { investmentBandForUsd, investmentBandTag } from '@/lib/deals/investment-bands'
 import { convertCurrency } from '@/lib/fx/server'
@@ -139,6 +140,18 @@ export async function expressInterest(formData: FormData) {
   if (message.length < 20 || message.length > 3000) redirect(to(returnTo, 'error', 'Your deal request must be between 20 and 3000 characters.'))
 
   const supabase = await createClient()
+  const { data: claims } = await supabase.auth.getClaims()
+  const requesterId = String(claims?.claims?.sub ?? '')
+  if (!requesterId) redirect('/login')
+  const { data: listing, error: listingError } = await supabase.from('opportunities')
+    .select('owner_user_id,status').eq('id', opportunityId).maybeSingle()
+  if (listingError || !listing || listing.status !== 'published') redirect(to(returnTo, 'error', 'This deal is not available for requests.'))
+  const { data: prior, error: priorError } = await supabase.from('expressions_of_interest')
+    .select('status').eq('opportunity_id', opportunityId).eq('applicant_id', requesterId)
+  if (priorError) redirect(to(returnTo, 'error', 'Could not verify your previous requests. Please try again.'))
+  const decision = requestDecision(requesterId, listing.owner_user_id, (prior ?? []).map(p => p.status))
+  if (!decision.allowed) redirect(to(returnTo, 'error', decision.reason))
+
   const screening = await moderationError('deal request', message, { localOnly: true })
   if (screening) redirect(to(returnTo, 'error', screening))
   const { error } = await supabase.rpc('submit_deal_request', {
@@ -301,5 +314,7 @@ export async function withdrawDeal(formData: FormData) {
   const { error } = await supabase.rpc('withdraw_deal_request', { deal_id: id })
   if (error) redirect(to('/dashboard/interests', 'error', error.message))
   revalidatePath('/dashboard/interests')
-  redirect(to('/dashboard/interests', 'message', 'Deal request withdrawn.'))
+  revalidatePath('/dashboard/opportunities')
+  revalidatePath('/dashboard/feed')
+  redirect(to('/dashboard/interests', 'message', 'Deal request withdrawn. You may request the same deal again.'))
 }
