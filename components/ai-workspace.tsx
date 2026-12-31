@@ -98,7 +98,7 @@ export function AiWorkspace() {
         </div>
       </form>
       {error && <p className="alert alert-error" role="alert">{error}</p>}
-      <p className="field-help">Platform-focused assistant. Uses only records your account is permitted to read. It does not publish, approve deals, send messages or perform financial transactions. Live internet research is not yet connected.</p>
+      <p className="field-help">Your request and selected permitted platform records are sent to the configured AI provider to generate a response. Avoid entering personal secrets or confidential third-party information. The assistant cannot publish, approve deals, send messages or perform payments. Live internet research is not yet connected.</p>
     </section>
 
     <section className="card ai-workspace-output">
