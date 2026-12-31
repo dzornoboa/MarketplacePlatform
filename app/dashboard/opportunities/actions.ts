@@ -146,10 +146,21 @@ export async function expressInterest(formData: FormData) {
   const { data: listing, error: listingError } = await supabase.from('opportunities')
     .select('owner_user_id,status').eq('id', opportunityId).maybeSingle()
   if (listingError || !listing || listing.status !== 'published') redirect(to(returnTo, 'error', 'This deal is not available for requests.'))
-  const { data: prior, error: priorError } = await supabase.from('expressions_of_interest')
-    .select('status').eq('opportunity_id', opportunityId).eq('applicant_id', requesterId)
-  if (priorError) redirect(to(returnTo, 'error', 'Could not verify your previous requests. Please try again.'))
-  const decision = requestDecision(requesterId, listing.owner_user_id, (prior ?? []).map(p => p.status))
+  const [
+    { data: prior, error: priorError },
+    { data: linkedConnections, error: connectionsError },
+    { data: introductions, error: introductionsError },
+  ] = await Promise.all([
+    supabase.from('expressions_of_interest').select('status').eq('opportunity_id', opportunityId).eq('applicant_id', requesterId),
+    supabase.from('connections').select('status').eq('opportunity_id', opportunityId).eq('requester_id', requesterId),
+    supabase.from('introductions').select('status').eq('opportunity_id', opportunityId).eq('requester_id', requesterId),
+  ])
+  if (priorError || connectionsError || introductionsError) redirect(to(returnTo, 'error', 'Could not verify your previous requests. Please try again.'))
+  const decision = requestDecision(requesterId, listing.owner_user_id, [
+    ...(prior ?? []).map(p => p.status),
+    ...(linkedConnections ?? []).map(p => p.status),
+    ...(introductions ?? []).map(p => p.status),
+  ])
   if (!decision.allowed) redirect(to(returnTo, 'error', decision.reason))
 
   const screening = await moderationError('deal request', message, { localOnly: true })
