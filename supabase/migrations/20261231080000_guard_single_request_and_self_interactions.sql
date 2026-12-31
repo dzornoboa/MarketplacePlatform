@@ -79,9 +79,11 @@ begin
     raise exception 'A request for this member or deal already exists. Withdraw it before requesting again';
   end if;
 
-  -- A linked deal has one active request across all three workflows, not
-  -- one separate request per button on the listing detail page.
-  if new.opportunity_id is not null then
+  -- Cross-workflow restriction applies to member-submitted requests only.
+  -- Approved deal workflows can legitimately create follow-on records as staff
+  -- or service role (e.g. connections and Deal Rooms after approval).
+  if new.opportunity_id is not null and actor = auth.uid()
+    and new.status::text in ('submitted', 'requested', 'pending') then
     if tg_table_name = 'connections' and not exists (
       select 1 from public.opportunities o
       where o.id = new.opportunity_id and o.owner_user_id = new.addressee_id
