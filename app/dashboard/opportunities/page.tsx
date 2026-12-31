@@ -45,10 +45,12 @@ export default async function OpportunitiesPage({ searchParams }: Props) {
   query = sort === 'amount' ? query.order('capital_required_usd', { ascending: false, nullsFirst: false })
     : sort === 'deadline' ? query.order('deadline', { ascending: true, nullsFirst: false })
     : query.order('published_at', { ascending: sort === 'oldest' })
-  const [{ data: published, error: publishedError }, { data: mine }, { data: sentInterests, error: interestsError }, { data: savedRows, error: savedError }, { data: facets, error: facetsError }, typeCounts] = await Promise.all([
+  const [{ data: published, error: publishedError }, { data: mine }, { data: sentInterests, error: interestsError }, { data: linkedConnections, error: linkedConnectionsError }, { data: intros, error: introsError }, { data: savedRows, error: savedError }, { data: facets, error: facetsError }, typeCounts] = await Promise.all([
     browseLock.locked ? Promise.resolve({ data: [], error: null }) : query,
     supabase.from('opportunities').select('*').eq('owner_user_id', profile.id).order(mineSort === 'title' ? 'title' : mineSort === 'status' ? 'status' : 'updated_at', { ascending: mineSort !== 'updated' }),
-    supabase.from('expressions_of_interest').select('id,opportunity_id,status').eq('applicant_id', profile.id),
+    supabase.from('expressions_of_interest').select('id,opportunity_id,status').eq('applicant_id', profile.id).order('created_at', { ascending: true }),
+    supabase.from('connections').select('opportunity_id,status').eq('requester_id', profile.id).not('opportunity_id', 'is', null),
+    supabase.from('introductions').select('opportunity_id,status').eq('requester_id', profile.id),
     supabase.from('saved_opportunities').select('opportunity_id'),
     browseLock.locked ? Promise.resolve({ data: [], error: null }) : supabase.rpc('public_listing_facets'),
     browseLock.locked ? [] : Promise.all(opportunityKinds.map(async type => {
@@ -57,6 +59,12 @@ export default async function OpportunitiesPage({ searchParams }: Props) {
     })),
   ])
   const interestByOpportunity = new Map((sentInterests ?? []).map(e => [e.opportunity_id, e]))
+  const otherRequestsByDeal = new Map<string, string[]>()
+  for (const request of [...(linkedConnections ?? []), ...(intros ?? [])]) {
+    if (!request.opportunity_id) continue
+    otherRequestsByDeal.set(request.opportunity_id, [...(otherRequestsByDeal.get(request.opportunity_id) ?? []), request.status])
+  }
+  const requestStatusUnavailable = !!interestsError || !!linkedConnectionsError || !!introsError
   const savedIds = new Set((savedRows ?? []).map(r => r.opportunity_id))
   const requestLabel = (status: string) => status === 'submitted' ? 'Processing' : status === 'under_review' ? 'Processed' : status === 'accepted' ? 'Connected' : status === 'declined' ? 'Declined' : 'Withdrawn'
   const sectors = filterOptions((facets ?? []).filter(f => f.facet === 'sector').map(f => f.value), sector)
@@ -170,7 +178,7 @@ export default async function OpportunitiesPage({ searchParams }: Props) {
       </form>
 
       {savedError && <p className="alert alert-error" role="alert">Could not load your shortlist status. Refresh the page to try again.</p>}
-      {interestsError && <p className="alert alert-error" role="alert">Could not load your deal request status. Refresh the page to try again.</p>}
+      {requestStatusUnavailable && <p className="alert alert-error" role="alert">Could not verify all your existing requests. New request forms are temporarily unavailable; refresh the page to retry.</p>}
       {facetsError && <p className="alert alert-error" role="alert">Some filters could not be loaded. Refresh the page to try again.</p>}
       {publishedError
         ? <section className="card empty-state"><h2>Could not load listings</h2><p>Refresh the page to try again.</p></section>
@@ -203,9 +211,9 @@ export default async function OpportunitiesPage({ searchParams }: Props) {
                 <input type="hidden" name="saved" value={savedIds.has(item.id) ? '1' : '0'} />
                 <button className={savedIds.has(item.id) ? 'save-toggle save-toggle-on' : 'save-toggle'} type="submit">{savedIds.has(item.id) ? '★ Saved to shortlist' : '☆ Save to shortlist'}</button>
               </form>}
-              {!own && !interestsError && (() => {
+              {!own && !requestStatusUnavailable && (() => {
                 const request = interestByOpportunity.get(item.id)
-                if (request) return <div className="request-state-row">
+                if (request && request.status !== 'withdrawn') return <div className="request-state-row">
                   <span className={`status-dot status-eoi-${request.status}`}>{requestLabel(request.status)}</span>
                   {(request.status === 'submitted' || request.status === 'under_review') && <form action={withdrawDeal}>
                     <input type="hidden" name="eoiId" value={request.id} />
@@ -213,12 +221,13 @@ export default async function OpportunitiesPage({ searchParams }: Props) {
                   </form>}
                   <Link className="arrow-link" href="/dashboard/interests">Track Deal →</Link>
                 </div>
+                if ((otherRequestsByDeal.get(item.id) ?? []).some(status => status !== 'withdrawn')) return <p className="field-help">A connection or introduction request for this deal is already on record. Withdraw it before sending another request.</p>
                 return <details className="eoi-block">
-                  <summary>Express Interest</summary>
+                  <summary>{request?.status === 'withdrawn' ? 'Send Deal Request Again' : 'Express Interest'}</summary>
                   <form action={expressInterest} className="form-stack">
                     <input type="hidden" name="opportunityId" value={item.id} />
                     <label>Message To The Owner<textarea name="message" rows={4} minLength={20} maxLength={3000} required placeholder="Introduce yourself and explain the fit." /></label>
-                    <SubmitButton>Send Deal Request</SubmitButton>
+                    <SubmitButton>{request?.status === 'withdrawn' ? 'Resend Withdrawn Request' : 'Send Deal Request'}</SubmitButton>
                   </form>
                 </details>
               })()}

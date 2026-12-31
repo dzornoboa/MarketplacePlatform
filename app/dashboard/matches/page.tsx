@@ -26,6 +26,10 @@ export default async function MatchesPage({ searchParams }: Props) {
   const oppById = new Map((opportunities ?? []).map(o => [o.id, o]))
   // Without marketplace access RLS hides the listing; the teaser still names it.
   const teaserById = new Map((teasers ?? []).map(t => [t.id, t]))
+  const { data: myIntroductions } = await supabase.from('introductions')
+    .select('opportunity_id,status,created_at').eq('requester_id', profile.id)
+    .order('created_at', { ascending: true })
+  const introductionByDeal = new Map((myIntroductions ?? []).map(r => [r.opportunity_id, r.status]))
   const live = (matches ?? []).filter(m => m.status !== 'dismissed')
   const dismissed = (matches ?? []).filter(m => m.status === 'dismissed')
 
@@ -73,11 +77,15 @@ export default async function MatchesPage({ searchParams }: Props) {
               <div><dt>Deadline</dt><dd>{date(opportunity.deadline)}</dd></div>
             </dl>}
             <div className="button-row">
-              <form action={requestIntroduction}>
-                <input type="hidden" name="opportunityId" value={match.opportunity_id} />
-                <input type="hidden" name="note" value={match.rationale ? `Matched by WTC Accra: ${match.rationale}` : 'I would like WTC Accra to unlock this matched connection.'} />
-                <SubmitButton pendingLabel="Requesting…">Request Match Access</SubmitButton>
-              </form>
+              {opportunity?.owner_user_id === profile.id
+                ? <span className="field-help">Your own listing · cannot request access</span>
+                : introductionByDeal.has(match.opportunity_id) && introductionByDeal.get(match.opportunity_id) !== 'withdrawn'
+                ? <span className="field-help">Access request: {humanize(introductionByDeal.get(match.opportunity_id))}. Track or withdraw it under Introductions.</span>
+                : <form action={requestIntroduction}>
+                    <input type="hidden" name="opportunityId" value={match.opportunity_id} />
+                    <input type="hidden" name="note" value={match.rationale ? `Matched by WTC Accra: ${match.rationale}` : 'I would like WTC Accra to unlock this matched connection.'} />
+                    <SubmitButton pendingLabel="Requesting…">{introductionByDeal.get(match.opportunity_id) === 'withdrawn' ? 'Request Access Again' : 'Request Match Access'}</SubmitButton>
+                  </form>}
               <form action={updateMatchStatus}>
                 <input type="hidden" name="matchId" value={match.id} />
                 {match.status !== 'shortlisted' && <button className="button button-outline" name="status" value="shortlisted">Shortlist</button>}

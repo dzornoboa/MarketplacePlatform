@@ -66,18 +66,25 @@ export default async function FeedPage({ searchParams }: Props) {
   if (intent) listingQuery = listingQuery.eq('intent', intent)
   listingQuery = listingQuery.order(sort.column, { ascending: sort.ascending, nullsFirst: false })
 
-  const [{ data: news }, { data: listings }, { data: facets }, { data: regions }, { data: savedRows }, { data: outgoingConnections }] = await Promise.all([
+  const [{ data: news }, { data: listings }, { data: facets }, { data: regions }, { data: savedRows }, { data: outgoingConnections }, { data: submittedDeals, error: dealRequestsError }, { data: introductions, error: introRequestsError }] = await Promise.all([
     newsPromise,
     lock.locked || (followed && !followingIds.length) ? Promise.resolve({ data: [] }) : listingQuery,
     lock.locked ? Promise.resolve({ data: [] }) : supabase.rpc('public_listing_facets'),
     lock.locked ? Promise.resolve({ data: [] }) : supabase.from('opportunities').select('region').eq('status', 'published').not('region', 'is', null).limit(1000),
     supabase.from('saved_opportunities').select('opportunity_id').eq('user_id', profile.id),
-    supabase.from('connections').select(`${connectionColumns},opportunity_id`).eq('requester_id', profile.id),
+    supabase.from('connections').select(`${connectionColumns},opportunity_id`).eq('requester_id', profile.id).order('created_at', { ascending: true }),
+    supabase.from('expressions_of_interest').select('opportunity_id,status').eq('applicant_id', profile.id),
+    supabase.from('introductions').select('opportunity_id,status').eq('requester_id', profile.id),
   ])
 
   const followingSet = new Set(followingIds)
   const savedIds = new Set((savedRows ?? []).map(row => row.opportunity_id))
   const connectionByDeal = new Map((outgoingConnections ?? []).filter(row => row.opportunity_id).map(row => [`${row.opportunity_id}:${row.addressee_id}`, row]))
+  const otherActiveRequests = new Set<string>()
+  for (const record of [...(submittedDeals ?? []), ...(introductions ?? [])]) {
+    if (record.status !== 'withdrawn') otherActiveRequests.add(record.opportunity_id)
+  }
+  const couldNotVerifyRequests = !!dealRequestsError || !!introRequestsError
   const visible = listings ?? []
 
   const ownerIds = [...new Set(visible.map(o => o.owner_user_id))]
@@ -223,11 +230,13 @@ export default async function FeedPage({ searchParams }: Props) {
                 </form>
                 {(() => {
                   const request = connectionByDeal.get(`${item.id}:${item.owner_user_id}`)
-                  if (request?.status === 'accepted' || request?.status === 'pending') {
+                  if (couldNotVerifyRequests) return <p className="field-help">Request status is unavailable. Please retry later.</p>
+                  if (otherActiveRequests.has(item.id)) return <p className="field-help">An existing deal or introduction request is on record. Track or withdraw it before sending another.</p>
+                  if (request && request.status !== 'withdrawn') {
                     return <ConnectionStatus row={request} viewer={profile.id} returnTo="/dashboard/feed" />
                   }
                   return <details className="eoi-block connect-block">
-                    <summary>Request Connection About This Deal</summary>
+                    <summary>{request?.status === 'withdrawn' ? 'Request Connection Again' : 'Request Connection About This Deal'}</summary>
                     <form action={requestConnection} className="form-stack">
                       <input type="hidden" name="addressee" value={item.owner_user_id} />
                       <input type="hidden" name="opportunityId" value={item.id} />

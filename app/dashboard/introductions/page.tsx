@@ -44,7 +44,18 @@ export default async function IntroductionsPage({ searchParams }: Props) {
   const oppById = new Map((opportunities ?? []).map(o => [o.id, o]))
   // Match-access requests must also work for investors whose deal details are intentionally hidden.
   const { data: teaserRows, error: teasersError } = await supabase.rpc('public_listing_teasers', { max_rows: 100 })
-  const candidates = (teaserRows ?? []).filter(row => row.id && !row.title_hidden)
+  const latestMine = new Map<string, string>()
+  for (const req of [...(introductions ?? [])].filter(req => req.requester_id === profile.id).sort((a, b) => a.created_at.localeCompare(b.created_at))) {
+    latestMine.set(req.opportunity_id, req.status)
+  }
+  const teaserIds = (teaserRows ?? []).map(row => row.id).filter((id): id is string => !!id)
+  const { data: ownedDeals } = teaserIds.length
+    ? await supabase.from('opportunities').select('id').eq('owner_user_id', profile.id).in('id', teaserIds)
+    : { data: [] }
+  const ownIds = new Set((ownedDeals ?? []).map(o => o.id))
+  const candidates = (teaserRows ?? []).filter(row =>
+    row.id && !row.title_hidden && !ownIds.has(row.id) &&
+    (!latestMine.has(row.id) || latestMine.get(row.id) === 'withdrawn'))
   const peopleIds = [...new Set((introductions ?? []).flatMap(i => [i.requester_id, i.recipient_id]))].filter(id => id !== profile.id)
   const actionIds = [...new Set((introductions ?? []).map(i => i.last_action_by).filter((id): id is string => !!id))]
   const [{ data: people }, { data: actors }] = await Promise.all([
@@ -70,7 +81,7 @@ export default async function IntroductionsPage({ searchParams }: Props) {
       {teasersError
         ? <p className="alert alert-error" role="alert">Could not load eligible listings. Refresh the page to try again.</p>
         : candidates.length === 0
-        ? <p className="muted">No eligible live deal teasers are available right now.</p>
+        ? <p className="muted">No eligible deals are available for a new request. If you have already requested a deal, track it below. You may submit a new request only after withdrawing the previous one.</p>
         : <form action={requestIntroduction} className="form-stack">
             <label>Listing
               <select name="opportunityId" defaultValue={preselect} required>

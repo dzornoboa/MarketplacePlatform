@@ -6,6 +6,7 @@ import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
 import { safeNextPath } from '@/lib/auth/redirects'
+import { requestDecision } from '@/lib/requests/eligibility'
 
 /* returnTo arrives in a form field, so it is treated as untrusted: only a path
    on this site is accepted, never an address that would carry the member off
@@ -33,6 +34,30 @@ export async function requestConnection(formData: FormData) {
   if (note.length > 2000) redirect(back(returnTo, 'error', 'Keep your message under 2000 characters.'))
 
   const supabase = await createClient()
+  const { data: claims } = await supabase.auth.getClaims()
+  const requester = String(claims?.claims?.sub ?? '')
+  if (!requester) redirect('/login')
+  if (requester === addressee) redirect(back(returnTo, 'error', 'You cannot send a connection or investment request to yourself.'))
+  const connectionCheck = supabase.from('connections')
+    .select('requester_id,addressee_id,status')
+    .or(`and(requester_id.eq.${requester},addressee_id.eq.${addressee}),and(requester_id.eq.${addressee},addressee_id.eq.${requester})`)
+  const { data: requests, error: requestError } = await (opportunityId
+    ? connectionCheck.eq('opportunity_id', opportunityId)
+    : connectionCheck.is('opportunity_id', null))
+  if (requestError) redirect(back(returnTo, 'error', 'Could not check the existing connection requests. Please try again.'))
+  const [{ data: dealRequests, error: dealError }, { data: introductions, error: introError }] = opportunityId
+    ? await Promise.all([
+        supabase.from('expressions_of_interest').select('status').eq('opportunity_id', opportunityId).eq('applicant_id', requester),
+        supabase.from('introductions').select('status').eq('opportunity_id', opportunityId).eq('requester_id', requester),
+      ])
+    : [{ data: [], error: null }, { data: [], error: null }]
+  if (dealError || introError) redirect(back(returnTo, 'error', 'Could not check your existing deal requests. Please try again.'))
+  const decision = requestDecision(requester, addressee, [
+    ...(requests ?? []).map(r => r.status),
+    ...(dealRequests ?? []).map(r => r.status),
+    ...(introductions ?? []).map(r => r.status),
+  ])
+  if (!decision.allowed) redirect(back(returnTo, 'error', decision.reason))
   const screening = await moderationError('connection request', note, { localOnly: true })
   if (screening) redirect(back(returnTo, 'error', screening))
   const { data: requestId, error } = await supabase.rpc('request_connection', {
@@ -77,6 +102,10 @@ export async function toggleFollow(formData: FormData) {
   const returnTo = String(formData.get('returnTo') ?? '/dashboard/network')
   if (!target) redirect(back(returnTo, 'error', 'Member not found.'))
   const supabase = await createClient()
+  const { data: claims } = await supabase.auth.getClaims()
+  const viewer = String(claims?.claims?.sub ?? '')
+  if (!viewer) redirect('/login')
+  if (viewer === target) redirect(back(returnTo, 'error', 'You cannot follow your own account.'))
   const { data, error } = await supabase.rpc('toggle_follow', { target_user: target })
   if (error) redirect(back(returnTo, 'error', error.message))
   revalidatePath('/dashboard/feed')

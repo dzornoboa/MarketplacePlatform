@@ -33,15 +33,20 @@ export default async function OpportunityDetailPage({ params, searchParams }: Pr
   const state = await readAccessState(supabase)
   const lock = state ? marketplaceLockFor(state, profile.system_role) : { locked: true as const, reason: '', action: null }
 
-  const [{ data: owners }, { data: savedRows }, { data: followRows }, { data: documents }, { data: myInterest }, { data: myConnection }] = await Promise.all([
+  const [{ data: owners }, { data: savedRows }, { data: followRows }, { data: documents }, { data: myInterest }, { data: myConnection }, { data: myIntroductions }] = await Promise.all([
     isOwner ? Promise.resolve({ data: [] }) : supabase.rpc('listing_owner_cards', { owner_ids: [item.owner_user_id] }),
     supabase.from('saved_opportunities').select('opportunity_id').eq('opportunity_id', id),
     supabase.from('follows').select('following_id').eq('following_id', item.owner_user_id),
     supabase.from('document_records').select('*').eq('opportunity_id', id),
-    supabase.from('expressions_of_interest').select('id,status').eq('opportunity_id', id).eq('applicant_id', profile.id).maybeSingle(),
-    isOwner ? Promise.resolve({ data: null }) : supabase.from('connections').select('id,status,staff_approved_at').eq('requester_id',profile.id).eq('addressee_id',item.owner_user_id).eq('opportunity_id',id).maybeSingle(),
+    supabase.from('expressions_of_interest').select('id,status').eq('opportunity_id', id).eq('applicant_id', profile.id).order('created_at', { ascending: false }).limit(1).maybeSingle(),
+    isOwner ? Promise.resolve({ data: null }) : supabase.from('connections').select('id,status,staff_approved_at').eq('requester_id',profile.id).eq('addressee_id',item.owner_user_id).eq('opportunity_id',id).order('created_at', { ascending: false }).limit(1).maybeSingle(),
+    isOwner ? Promise.resolve({ data: [] }) : supabase.from('introductions').select('status').eq('requester_id',profile.id).eq('opportunity_id',id).order('created_at', { ascending: false }).limit(1),
   ])
 
+  const myIntroduction = myIntroductions?.[0] ?? null
+  const connectionBlocksNewDealRequest = myConnection && myConnection.status !== 'withdrawn'
+  const introductionBlocksNewDealRequest = myIntroduction && myIntroduction.status !== 'withdrawn'
+  const interestBlocksNewDealRequest = myInterest && myInterest.status !== 'withdrawn'
   const owner = (owners ?? [])[0]
   const saved = (savedRows ?? []).length > 0
   const following = (followRows ?? []).length > 0
@@ -139,9 +144,11 @@ export default async function OpportunityDetailPage({ params, searchParams }: Pr
               </form>
             </div>
 
-            {myConnection && (myConnection.status === 'pending' || myConnection.status === 'accepted')
+            {interestBlocksNewDealRequest || introductionBlocksNewDealRequest
+              ? <p className="field-help">A request for this deal is already on record. Track or withdraw your current request before sending another.</p>
+              : myConnection && myConnection.status !== 'withdrawn'
               ? <div className="request-state-row">
-                  <span className={`status-dot status-conn-${myConnection.status}`}>{myConnection.status === 'accepted' ? 'Connected' : myConnection.staff_approved_at ? 'Approved · Awaiting Recipient' : 'Processing · WTC Accra Review'}</span>
+                  <span className={`status-dot status-conn-${myConnection.status}`}>{myConnection.status === 'accepted' ? 'Connected' : myConnection.status === 'declined' ? 'Declined · Cannot Request Again' : myConnection.staff_approved_at ? 'Approved · Awaiting Recipient' : 'Processing · WTC Accra Review'}</span>
                   {myConnection.status === 'pending' && <form action={respondToConnection}>
                     <input type="hidden" name="connectionId" value={myConnection.id} />
                     <input type="hidden" name="returnTo" value={`/dashboard/opportunities/${item.id}`} />
@@ -168,7 +175,7 @@ export default async function OpportunityDetailPage({ params, searchParams }: Pr
                   </form>
                 </details>}
 
-            {myInterest
+            {myInterest && myInterest.status !== 'withdrawn'
               ? <div className="request-state-row">
                   <span className={`status-dot status-eoi-${myInterest.status}`}>{myInterest.status === 'submitted' ? 'Processing' : myInterest.status === 'under_review' ? 'Processed' : myInterest.status === 'accepted' ? 'Connected' : humanize(myInterest.status)}</span>
                   {(myInterest.status === 'submitted' || myInterest.status === 'under_review') && <form action={withdrawDeal}>
@@ -177,13 +184,15 @@ export default async function OpportunityDetailPage({ params, searchParams }: Pr
                   </form>}
                   <Link className="arrow-link" href="/dashboard/interests">Track Deal →</Link>
                 </div>
+              : connectionBlocksNewDealRequest || introductionBlocksNewDealRequest
+              ? <p className="field-help">A connection or introduction request is already on record for this deal. Withdraw it before sending a new deal request.</p>
               : <details className="eoi-block">
-                  <summary>Express Interest</summary>
+                  <summary>{myInterest?.status === 'withdrawn' ? 'Send Deal Request Again' : 'Express Interest'}</summary>
                   <form action={expressInterest} className="form-stack">
                     <input type="hidden" name="opportunityId" value={item.id} />
                     <input type="hidden" name="returnTo" value={`/dashboard/opportunities/${item.id}`} />
                     <label>Message To The Owner<textarea name="message" rows={4} minLength={20} maxLength={3000} required /></label>
-                    <button className="button button-secondary" type="submit">Send Deal Request</button>
+                    <button className="button button-secondary" type="submit">{myInterest?.status === 'withdrawn' ? 'Resend Withdrawn Request' : 'Send Deal Request'}</button>
                   </form>
                 </details>}
           </div>
