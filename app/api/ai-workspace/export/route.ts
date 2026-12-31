@@ -105,7 +105,7 @@ export async function POST(req: Request) {
   if (!id) return fail('Sign in to export AI drafts.', 401)
   const { data: profile } = await supabase.from('profiles').select('account_status,password_change_required,system_role').eq('id', id).maybeSingle()
   if (!profile || ['disabled','suspended'].includes(profile.account_status) || profile.password_change_required) return fail('Account unavailable.', 403)
-  if (profile.system_role !== 'user' && auth.claims?.aal !== 'aal2') return fail('Staff MFA required.', 403)
+  if (profile.system_role !== 'user' && auth?.claims?.aal !== 'aal2') return fail('Staff MFA required.', 403)
   if (!(await allow('ai_export', 20, 600, id))) return fail('Too many exports. Try again later.', 429)
   const payload = await req.json().catch(() => null) as { title?: unknown; content?: unknown; format?: unknown } | null
   if (!payload || typeof payload.title !== 'string' || typeof payload.content !== 'string' || !['pdf','docx'].includes(String(payload.format))) return fail('Invalid export format or content.', 400)
