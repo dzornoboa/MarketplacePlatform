@@ -24,7 +24,7 @@ export async function POST(request: Request) {
   if (profileError || !profile || profile.account_status === 'suspended' || profile.account_status === 'disabled' || profile.password_change_required) {
     return deny('This account is not eligible to use the AI Workspace.', 403)
   }
-  if (profile.system_role !== 'user' && auth.claims?.aal !== 'aal2') return deny('Staff must complete MFA to use the AI Workspace.', 403)
+  if (profile.system_role !== 'user' && auth?.claims?.aal !== 'aal2') return deny('Staff must complete MFA to use the AI Workspace.', 403)
   if (!(await allow('ai_workspace', 16, 600, uid))) return deny('AI usage limit reached. Try again later.', 429)
 
   let input: Input
