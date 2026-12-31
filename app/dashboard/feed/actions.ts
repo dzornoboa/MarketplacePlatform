@@ -45,7 +45,18 @@ export async function requestConnection(formData: FormData) {
     ? connectionCheck.eq('opportunity_id', opportunityId)
     : connectionCheck.is('opportunity_id', null))
   if (requestError) redirect(back(returnTo, 'error', 'Could not check the existing connection requests. Please try again.'))
-  const decision = requestDecision(requester, addressee, (requests ?? []).map(r => r.status))
+  const [{ data: dealRequests, error: dealError }, { data: introductions, error: introError }] = opportunityId
+    ? await Promise.all([
+        supabase.from('expressions_of_interest').select('status').eq('opportunity_id', opportunityId).eq('applicant_id', requester),
+        supabase.from('introductions').select('status').eq('opportunity_id', opportunityId).eq('requester_id', requester),
+      ])
+    : [{ data: [], error: null }, { data: [], error: null }]
+  if (dealError || introError) redirect(back(returnTo, 'error', 'Could not check your existing deal requests. Please try again.'))
+  const decision = requestDecision(requester, addressee, [
+    ...(requests ?? []).map(r => r.status),
+    ...(dealRequests ?? []).map(r => r.status),
+    ...(introductions ?? []).map(r => r.status),
+  ])
   if (!decision.allowed) redirect(back(returnTo, 'error', decision.reason))
   const screening = await moderationError('connection request', note, { localOnly: true })
   if (screening) redirect(back(returnTo, 'error', screening))
