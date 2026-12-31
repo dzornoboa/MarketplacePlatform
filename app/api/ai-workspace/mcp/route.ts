@@ -16,7 +16,7 @@ const safeEndpoint = (raw: string): boolean => {
       /^[a-z0-9.-]+$/.test(hostname) && hostname.includes('.') &&
       !hostname.endsWith('.local') && !hostname.endsWith('.internal') &&
       !hostname.endsWith('.localhost') && !hostname.endsWith('.test') &&
-      !hostname.endsWith('.example') && !/^\\d/.test(hostname) &&
+      !hostname.endsWith('.example') && !/^\d/.test(hostname) &&
       !hostname.includes('metadata') && hostname !== 'localhost'
   } catch { return false }
 }
