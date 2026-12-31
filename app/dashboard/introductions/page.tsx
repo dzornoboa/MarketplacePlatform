@@ -48,7 +48,14 @@ export default async function IntroductionsPage({ searchParams }: Props) {
   for (const req of [...(introductions ?? [])].filter(req => req.requester_id === profile.id).sort((a, b) => a.created_at.localeCompare(b.created_at))) {
     latestMine.set(req.opportunity_id, req.status)
   }
-  const candidates = (teaserRows ?? []).filter(row => row.id && !row.title_hidden && (!latestMine.has(row.id) || latestMine.get(row.id) === 'withdrawn'))
+  const teaserIds = (teaserRows ?? []).map(row => row.id).filter((id): id is string => !!id)
+  const { data: ownedDeals } = teaserIds.length
+    ? await supabase.from('opportunities').select('id').eq('owner_user_id', profile.id).in('id', teaserIds)
+    : { data: [] }
+  const ownIds = new Set((ownedDeals ?? []).map(o => o.id))
+  const candidates = (teaserRows ?? []).filter(row =>
+    row.id && !row.title_hidden && !ownIds.has(row.id) &&
+    (!latestMine.has(row.id) || latestMine.get(row.id) === 'withdrawn'))
   const peopleIds = [...new Set((introductions ?? []).flatMap(i => [i.requester_id, i.recipient_id]))].filter(id => id !== profile.id)
   const actionIds = [...new Set((introductions ?? []).map(i => i.last_action_by).filter((id): id is string => !!id))]
   const [{ data: people }, { data: actors }] = await Promise.all([
