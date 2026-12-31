@@ -53,6 +53,7 @@ export function DashboardNav({ profile, unreadCount = 0, adminMfaReady = true, a
         { href: '/dashboard/deal-rooms', label: 'Deal Rooms', verifiedOnly: true },
         { href: '/dashboard/notifications', label: 'Notifications', badge: unreadCount },
         { href: '/dashboard/reports', label: 'Reports' },
+        { href: '/dashboard/ai-workspace', label: 'AI Workspace' },
       ],
     },
     {

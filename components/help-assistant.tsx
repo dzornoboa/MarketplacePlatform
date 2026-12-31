@@ -44,6 +44,7 @@ export function HelpAssistant({ signedIn = false, staffConsole = false, onClose 
 
   return <section id="help-assistant" className="helper-panel" aria-label="Help assistant">
     <header className="helper-head"><span>WTC Accra helper</span><button type="button" onClick={onClose} aria-label="Close">×</button></header>
+    {signedIn && <div className="helper-links" style={{ padding: '8px 14px' }}><Link href="/dashboard/ai-workspace">Open AI Workspace · reports, bios, news, PDF and Word →</Link></div>}
     <div className="helper-log" ref={log}>
       {turns.map((t, i) => <div key={i} className={`helper-msg helper-msg-${t.role === 'user' ? 'user' : 'bot'}`}>
         <span>{t.text}</span>
